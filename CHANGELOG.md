@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.10 - 2026-12-01
+
+### Fixed
+
+- `fields_conditional`: Bei einer **Mehrfachauswahl** (`<select multiple>`) zählte nur der erste gewählte Eintrag. Jetzt gelten alle gewählten Werte, verglichen wird je Wert: `=` und `contains` treffen, wenn der Wert gewählt ist („2“ trifft nicht „12“), `!=` wenn er nicht gewählt ist, `empty`/`!empty` nach der Anzahl.
+- `fields_interactive`: Die Option „CSS Klasse“ wurde bei Fieldsets und Tabs nicht ausgegeben.
+
 ## 1.4.9 - 2026-11-11
 
 ### Fixed

@@ -1381,6 +1381,25 @@
                 return sourceInput.type === 'checkbox' ? (sourceInput.checked ? '1' : '0') : sourceInput.value;
             }
 
+            // Mehrfachauswahl: Liste der gewählten Werte (sonst null). Verglichen wird je Wert, „contains 2“ trifft also nicht 12.
+            function selectedValues() {
+                if (sourceInput.tagName !== 'SELECT' || !sourceInput.multiple) {
+                    return null;
+                }
+                return Array.prototype.filter.call(sourceInput.options, function (option) { return option.selected; }).map(function (option) { return option.value; });
+            }
+
+            function matchesList(list) {
+                switch (operator) {
+                    case '>': return list.some(function (v) { return Number(v) > Number(compareValue); });
+                    case '<': return list.some(function (v) { return Number(v) < Number(compareValue); });
+                    case '!=': return list.indexOf(compareValue) === -1;
+                    case 'empty': return list.length === 0;
+                    case '!empty': return list.length > 0;
+                    default: return list.indexOf(compareValue) !== -1;
+                }
+            }
+
             function evaluate() {
                 var val = currentValue();
                 var match = false;
@@ -1394,6 +1413,11 @@
                     case 'empty': match = val === '' || val === null; break;
                     case '!empty': match = val !== '' && val !== null; break;
                     default: match = val === compareValue;
+                }
+
+                var list = selectedValues();
+                if (list) {
+                    match = matchesList(list);
                 }
 
 
