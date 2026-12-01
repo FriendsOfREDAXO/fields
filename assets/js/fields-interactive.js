@@ -58,7 +58,7 @@
         if (content.length === 0) return;
 
         var wrapper = document.createElement('div');
-        wrapper.className = 'fields-interactive-fieldset';
+        wrapper.className = 'fields-interactive-fieldset' + (marker.dataset.class ? ' ' + marker.dataset.class : '');
         if (label) {
             var legend = document.createElement('h3');
             legend.className = 'fields-interactive-legend';
@@ -132,7 +132,7 @@
             nav.appendChild(li);
 
             var pane = document.createElement('div');
-            pane.className = 'tab-pane';
+            pane.className = 'tab-pane' + (marker.dataset.class ? ' ' + marker.dataset.class : '');
             pane.id = base + '-panel-' + index;
             pane.setAttribute('role', 'tabpanel');
             pane.setAttribute('aria-labelledby', tab.id);
