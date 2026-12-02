@@ -26,6 +26,11 @@ if (rex_addon::get('metainfo')->isAvailable() && rex::isBackend()) {
     rex_extension::register('METAINFO_CUSTOM_FIELD', 'fields_metainfo_tagging_custom_field');
 }
 
+// Feldrechte: Felder nur für Benutzer mit einem bestimmten Recht (Formular, Liste, Inline-Bearbeitung)
+if (rex_addon::get('yform')->isAvailable()) {
+    \FriendsOfRedaxo\Fields\FieldPermissions::register();
+}
+
 // API-Klassen registrieren
 rex_api_function::register('fields_iban_validate', rex_api_fields_iban_validate::class);
 rex_api_function::register('fields_inline_update', rex_api_fields_inline_update::class);
