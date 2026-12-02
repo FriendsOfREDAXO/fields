@@ -118,6 +118,18 @@ Mit `fields_inline`, `fields_inline_number`, `fields_inline_select` und `fields_
 - **Abbruch**: ESC oder Klick auf das X.
 - **Events**: Löst beim Speichern `YFORM_DATA_UPDATED` aus, sodass andere AddOns (z. B. URL AddOn) Änderungen registrieren.
 
+### Feldrechte: Felder nur für bestimmte Rollen
+
+Unter *YForm → Fields → Einstellungen → Feldrechte* lässt sich je Feld ein Recht festlegen, das zum Sehen und Ändern nötig ist (alle registrierten Rechte, z. B. `project[offline]`, oder „nur Admins“). Rechte vergeben Sie wie gewohnt in den Rollen.
+
+Ohne das Recht
+
+- fehlt das Feld im Formular – auch beim Bearbeiten mehrerer Datensätze. Der gespeicherte Wert und die Prüfungen des Felds bleiben unberührt.
+- ist es in der Liste **nur lesbar** (Inline-Felder ohne Bearbeitung) oder **ausgeblendet** (einstellbar).
+- lehnt die Inline-Bearbeitung (`fields_inline_update`) das Speichern ab.
+
+Admins dürfen immer alles. Programmatisch: `FriendsOfRedaxo\Fields\FieldPermissions::allowed($table, $field)`.
+
 ### Tagging: Suche im YForm-Manager
 
 Das Feld `fields_tagging` bringt eine eigene Suchintegration für den Tablemanager mit:

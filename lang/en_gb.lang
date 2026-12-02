@@ -151,3 +151,18 @@ fields_config_saved = Settings saved
 # Inline Edit Select
 fields_inline_select_choices = Choices
 fields_inline_select_default_value = Default value
+
+fields_perm_title = Field permissions
+fields_perm_intro = Fields only for users with a specific permission. Without it, the field is missing from the form (its value stays unchanged on save), is read-only or hidden in the list, and inline editing is blocked. Admins may always do everything.
+fields_perm_field = Field
+fields_perm_perm = Required permission
+fields_perm_list = In the list without permission
+fields_perm_list_readonly = show only
+fields_perm_list_hide = hide
+fields_perm_choose_field = – choose field –
+fields_perm_choose_perm = – choose permission –
+fields_perm_admin_only = admins only
+fields_perm_notice = To remove a rule, clear the field. Permissions are granted under Users → Roles.
+fields_perm_save = Save field permissions
+fields_perm_saved = Field permissions saved.
+fields_perm_denied = You lack the permission for this field.

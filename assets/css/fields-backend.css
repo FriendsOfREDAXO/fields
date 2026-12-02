@@ -965,3 +965,10 @@ body.rex-theme-dark .fields-inline-switch.fields-switch-active .fields-switch-sl
         opacity: 1;
     }
 }
+
+/* Feldrechte: Schalter ohne Recht nur anzeigen */
+.fields-readonly-switch { display: inline-block; padding: 1px 8px; border-radius: 3px; background: #eef1f5; color: #556271; font-size: 12px; }
+.fields-readonly-switch.is-on { background: #dff3e4; color: #1b6b3a; }
+body.rex-theme-dark .fields-readonly-switch { background: #34414f; color: #c3ccd6; }
+body.rex-theme-dark .fields-readonly-switch.is-on { background: #1d4a2e; color: #cde9d6; }
+

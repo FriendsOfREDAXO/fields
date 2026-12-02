@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.0 - 2026-12-02
+
+### Added
+
+- **Feldrechte:** Felder einer YForm-Tabelle nur für Benutzer mit einem bestimmten Recht (z. B. „Online“ nur für die Chefredaktion). Einstellung unter *YForm → Fields → Einstellungen*: Feld, benötigtes Recht (alle registrierten Rechte oder „nur Admins“) und Verhalten in der Liste. Ohne das Recht
+  - fehlt das Feld im Formular, auch beim Bearbeiten mehrerer Datensätze; sein Wert und die zugehörigen Prüfungen bleiben beim Speichern unberührt,
+  - ist es in der Liste nur lesbar (Inline-Schalter, -Auswahl, -Text, Tags ohne Bearbeitung) oder ausgeblendet,
+  - lehnt die Inline-Bearbeitung das Speichern ab.
+  Admins dürfen immer alles. Ersetzt eigene `rex_yform_manager_dataset::getFields()`-Überschreibungen im Projekt.
+
 ## 1.4.10 - 2026-12-01
 
 ### Fixed

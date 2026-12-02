@@ -49,6 +49,12 @@ class rex_api_fields_inline_update extends rex_api_function
         }
 
         // 3. Update Data
+        if (!\FriendsOfRedaxo\Fields\FieldPermissions::allowed($table, $field)) {
+            rex_response::cleanOutputBuffers();
+            rex_response::sendJson(['success' => false, 'message' => \rex_i18n::msg('fields_perm_denied')]);
+            exit;
+        }
+
         $dataSet = \rex_yform_manager_dataset::get($id, $table);
         
         if (!$dataSet) {
