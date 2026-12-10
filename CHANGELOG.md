@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.1 - 2026-12-10
+
+### Fixed
+
+- **Schalter im Formular** (`fields_inline_switch`): Bei zweizeiliger Beschriftung saß der Schalter mittig neben dem Text statt auf Höhe der ersten Zeile. Mehrere Schalter in Spalten (`fields_structure`) standen dadurch nicht auf einer Linie. Schalter und unsichtbare Checkbox stehen jetzt oben.
+
 ## 1.5.0 - 2026-12-02
 
 ### Added
