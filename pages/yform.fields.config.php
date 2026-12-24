@@ -43,6 +43,7 @@ $perms = FieldPermissions::permChoices();
 $select = static function (string $name, array $options, string $selected, string $empty = ''): string {
     $html = '<select class="form-control" name="' . rex_escape($name) . '">' . ('' !== $empty ? '<option value="">' . rex_escape($empty) . '</option>' : '');
     $group = null;
+    /** @var string|array{0: string, 1: string} $label Beschriftung oder [Gruppe, Beschriftung] */
     foreach ($options as $value => $label) {
         if (is_array($label)) {
             if ($group !== $label[0]) {
@@ -57,7 +58,7 @@ $select = static function (string $name, array $options, string $selected, strin
     return $html . (null !== $group ? '</optgroup>' : '') . '</select>';
 };
 $rows = '';
-$rules = array_merge(...array_values(array_map(static fn (string $t, array $f): array => array_map(static fn (string $n, array $r): array => ['table' => $t, 'field' => $n] + $r, array_keys($f), $f), array_keys(FieldPermissions::rules()), FieldPermissions::rules()))) ?: [];
+$rules = array_merge(...array_map(static fn (string $t, array $f): array => array_map(static fn (string $n, array $r): array => ['table' => $t, 'field' => $n] + $r, array_keys($f), $f), array_keys(FieldPermissions::rules()), FieldPermissions::rules()));
 $rules[] = ['table' => '', 'field' => '', 'perm' => '', 'list' => 'readonly'];
 foreach ($rules as $i => $rule) {
     $rows .= '<tr>'

@@ -22,7 +22,7 @@ class rex_yform_value_fields_inline_select extends rex_yform_value_abstract
         }
 
         $this->params['value_pool']['email'][$this->getName()] = $this->getValue();
-        if ($this->saveInDb()) {
+        if ($this->saveInDB()) {
             $this->params['value_pool']['sql'][$this->getName()] = $this->getValue();
         }
 
@@ -90,43 +90,39 @@ class rex_yform_value_fields_inline_select extends rex_yform_value_abstract
     /**
      * Rendered für die Listenansicht: zeigt ein sofort speicherndes <select>.
      *
+     * @api Von YForm über setColumnFormat bzw. die Datensatz-Historie aufgerufen.
+     *
      * @param array<string, mixed> $params
      */
     public static function getListValue(array $params): string
     {
-        $value = (string) ($params['subject'] ?? '');
+        $value = self::toString($params['subject'] ?? '');
+        $fieldParams = $params['params'] ?? null;
+        $field = is_array($fieldParams) && is_array($fieldParams['field'] ?? null) ? $fieldParams['field'] : [];
         // Ohne Liste (z. B. Datensatz-Historie von YForm: getListValue() nur mit Wert) nur lesbar anzeigen –
         // die YForm-Liste ist rex_yform_list (keine Unterklasse von rex_list), daher nur auf ein Objekt mit getValue() prüfen
         if (!isset($params['list']) || !is_object($params['list']) || !method_exists($params['list'], 'getValue')) {
-            $field = $params['params']['field'] ?? [];
-            $choices = self::resolveChoices((string) ($field['choices'] ?? ''), (string) ($field['query'] ?? ''));
+            $choices = self::resolveChoices(self::toString($field['choices'] ?? ''), self::toString($field['query'] ?? ''));
 
-            return rex_escape((string) ($choices[$value] ?? $value));
+            return rex_escape($choices[$value] ?? $value);
         }
-        /** @var rex_list $list */
         $list = $params['list'];
-        $field = $params['params']['field'];
 
         $id = (int) $list->getValue('id');
 
-        $table = '';
-        $listParams = $list->getParams();
-        if (isset($listParams['table_name'])) {
-            $table = (string) $listParams['table_name'];
-        }
-        if ('' === $table) {
-            $table = rex_request('table_name', 'string');
-        }
+        $table = self::resolveTableName($list);
 
-        $fieldName = (string) $field['name'];
+        $fieldName = self::toString($field['name'] ?? '');
+        // PHP wandelt numerische Schlüssel (z. B. "1=Eins") in int um, daher hier array-key statt string
+        /** @var array<int|string, string> $choices */
         $choices = self::resolveChoices(
-            (string) ($field['choices'] ?? ''),
-            (string) ($field['query'] ?? ''),
+            self::toString($field['choices'] ?? ''),
+            self::toString($field['query'] ?? ''),
         );
         $token = rex_csrf_token::factory('fields_inline_edit')->getValue();
 
-        $colors = self::parseColors((string) ($field['colors'] ?? ''));
-        $lockValues = self::parseLockValues((string) ($field['lock_values'] ?? ''));
+        $colors = self::parseColors(self::toString($field['colors'] ?? ''));
+        $lockValues = self::parseLockValues(self::toString($field['lock_values'] ?? ''));
         $isLocked = in_array($value, $lockValues, true);
 
         if ($choices === []) {
@@ -138,8 +134,8 @@ class rex_yform_value_fields_inline_select extends rex_yform_value_abstract
 
         if ($isLocked) {
             return '<span class="fields-inline-select-lock-badge" title="' . rex_escape(rex_i18n::msg('fields_inline_select_locked')) . '">'
-                . self::renderColorDot((string) $currentColor)
-                . '<span class="fields-inline-select-lock-label">' . rex_escape((string) $currentLabel) . '</span>'
+                . self::renderColorDot($currentColor)
+                . '<span class="fields-inline-select-lock-label">' . rex_escape($currentLabel) . '</span>'
                 . '</span>';
         }
 
@@ -147,17 +143,19 @@ class rex_yform_value_fields_inline_select extends rex_yform_value_abstract
         foreach ($choices as $key => $label) {
             $selectedAttr = ((string) $key === $value) ? ' selected="selected"' : '';
             $options .= '<option value="' . rex_escape((string) $key) . '"' . $selectedAttr . '>'
-                . rex_escape((string) $label)
+                . rex_escape($label)
                 . '</option>';
         }
 
-        $colorsJson = rex_escape((string) (json_encode($colors, \JSON_HEX_QUOT | \JSON_HEX_APOS) ?: '{}'));
-        $labelsJson = rex_escape((string) (json_encode($choices, \JSON_HEX_QUOT | \JSON_HEX_APOS) ?: '{}'));
+        $colorsJson = json_encode($colors, \JSON_HEX_QUOT | \JSON_HEX_APOS);
+        $labelsJson = json_encode($choices, \JSON_HEX_QUOT | \JSON_HEX_APOS);
+        $colorsJson = rex_escape(false === $colorsJson ? '{}' : $colorsJson);
+        $labelsJson = rex_escape(false === $labelsJson ? '{}' : $labelsJson);
 
         return '<div class="fields-inline-select-cell" data-colors="' . $colorsJson . '" data-labels="' . $labelsJson . '">'
             . '<span class="fields-inline-select-display">'
-            . self::renderColorDot((string) $currentColor)
-            . '<span class="fields-inline-select-label">' . rex_escape((string) $currentLabel) . '</span>'
+            . self::renderColorDot($currentColor)
+            . '<span class="fields-inline-select-label">' . rex_escape($currentLabel) . '</span>'
             . '</span>'
             . '<select class="fields-inline-select-native js-fields-inline-select-list" '
             . 'data-table="' . rex_escape($table) . '" '
@@ -167,6 +165,30 @@ class rex_yform_value_fields_inline_select extends rex_yform_value_abstract
             . $options
             . '</select>'
             . '</div>';
+    }
+
+    private static function toString(mixed $value): string
+    {
+        return is_scalar($value) ? (string) $value : '';
+    }
+
+    /**
+     * Tabellenname aus den Listen-Parametern, ersatzweise aus dem Request.
+     */
+    private static function resolveTableName(object $list): string
+    {
+        $table = '';
+        // 1. Try from List params (YForm Manager usually sets this)
+        $listParams = method_exists($list, 'getParams') ? $list->getParams() : [];
+        if (is_array($listParams) && isset($listParams['table_name'])) {
+            $table = $listParams['table_name'];
+        }
+        // 2. Try from Request as fallback
+        if (!is_string($table) || '' === $table || '0' === $table) {
+            $table = rex_request('table_name', 'string');
+        }
+
+        return $table;
     }
 
     /**
@@ -187,6 +209,8 @@ class rex_yform_value_fields_inline_select extends rex_yform_value_abstract
 
     /**
      * Parst Choices aus dem Format "key=Label\nkey2=Label2".
+     *
+     * @api
      *
      * @return array<string, string>
      */
@@ -215,6 +239,10 @@ class rex_yform_value_fields_inline_select extends rex_yform_value_abstract
     }
 
     /**
+     * Lädt Choices aus der in der Felddefinition hinterlegten SQL-Abfrage (wie YForm-Choice mit SELECT).
+     *
+     * @api
+     *
      * @return array<string, string>
      */
     public static function parseChoicesFromQuery(string $query): array
@@ -225,7 +253,7 @@ class rex_yform_value_fields_inline_select extends rex_yform_value_abstract
         }
 
         try {
-            $rows = rex_sql::factory()->getArray($query);
+            $rows = rex_sql::factory()->getArray(self::trustedFieldDefinitionQuery($query));
         } catch (Throwable $e) {
             return [];
         }
@@ -252,6 +280,8 @@ class rex_yform_value_fields_inline_select extends rex_yform_value_abstract
     /**
      * Parst Farben aus dem Format "key=#hexcolor\nkey2=#hex2".
      *
+     * @api
+     *
      * @return array<string, string>
      */
     public static function parseColors(string $raw): array
@@ -271,6 +301,8 @@ class rex_yform_value_fields_inline_select extends rex_yform_value_abstract
     }
 
     /**
+     * @api
+     *
      * @return string[]
      */
     public static function parseLockValues(string $raw): array
@@ -289,6 +321,17 @@ class rex_yform_value_fields_inline_select extends rex_yform_value_abstract
         }
 
         return array_values(array_unique($values));
+    }
+
+    /**
+     * Die Abfrage stammt aus der Felddefinition im YForm-Tabellenmanager (nur Admins / Tabellen-Verwaltung),
+     * nicht aus Benutzereingaben. Sie wird bewusst unverändert ausgeführt – wie bei YForm-Choice mit SELECT-Abfrage.
+     *
+     * @psalm-taint-escape sql
+     */
+    private static function trustedFieldDefinitionQuery(string $query): string
+    {
+        return $query;
     }
 
     public static function isValueLocked(string $value, string $lockRaw): bool

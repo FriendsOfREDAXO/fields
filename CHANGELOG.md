@@ -1,15 +1,29 @@
 # Changelog
 
-## 1.5.2 - 2026-12-24
+## 1.6.0 - 2026-12-24
+
+### Added
+
+- **QR-Code:** Die Fragmente `fields/<framework>/qrcode.php` erzeugen QR-Codes jetzt als SVG oder PNG (`format`), mit wählbarer Fehlerkorrektur (`ecc`) und optionalen Download-Links (`download`). Neue Klasse `FriendsOfRedaxo\Fields\QrCodeGenerator` mit `generateSvg()`, `generatePng()` und `generatePngDataUri()`. Mitgeliefert wird die Bibliothek chillerlan/php-qrcode (MIT); für PNG wird GD benötigt.
+- **`FieldsUrl::isSafe()`:** Hilfsmethode, um URLs aus redaktionellen Eingaben vor der Ausgabe als Link zu prüfen.
 
 ### Changed
 
 - **Tagging-Vorschläge:** Vorschläge werden nur noch aus den Quellen geladen, die in einem Tagging-Feld (YForm oder Metainfo) eingestellt sind. Bei YForm-Feldern muss der Benutzer die Tabelle ansehen dürfen.
 - **Inline-Bearbeitung:** Speichert nur noch Felder der Inline-Typen (`fields_inline`, `fields_inline_number`, `fields_inline_select`, `fields_inline_switch`, `fields_tagging`).
+- **Links in Kontakten und Social Web:** Homepage- und Profil-Links werden nur mit `http`/`https` (bzw. relativ) ausgegeben, auch in der Backend-Liste.
+- **IBAN-Prüfung:** Die Abfrage bei openiban.com findet nur noch statt, wenn „IBAN-Proxy aktiviert“ in den Einstellungen eingeschaltet ist.
+- **Code-Qualität:** Das AddOn ist frei von rexstan-Meldungen (Level 9). Öffnungszeiten- und Tagging-Helfer sind intern auf kleinere Klassen aufgeteilt; die öffentlichen Methoden bleiben unverändert.
 
 ### Fixed
 
-- **Metainfo-Tagging:** Kategorie-Felder (`cat_…`) nutzen jetzt wie Artikel-Felder standardmäßig die Artikeltabelle als Vorschlagsquelle.
+- **FAQ-Fragmente:** Mit Schema-Ausgabe (Standard) brach das Fragment mit einem Fehler ab.
+- **FAQ-Schema und Tabellen-Editor:** Inhalte mit `</script>` werden sicher kodiert.
+- **Escaping:** Fehlende Maskierung in den Bewertungs-, FAQ- und Tabellen-Fragmenten sowie in Interaktiv- und Strukturfeldern ergänzt.
+- **Metainfo-Tagging:** Kategorie-Felder (`cat_…`) nutzen wie Artikel-Felder standardmäßig die Artikeltabelle als Vorschlagsquelle.
+- **Tagging in der Liste:** Kein Fehler mehr in Ansichten ohne Liste (z. B. Datensatz-Historie).
+- **Tagging-Formular:** Kein leerer Hinweis-Absatz mehr ohne Notiz.
+- **Schreibweise** `saveInDB()` korrigiert.
 
 ## 1.5.1 - 2026-12-10
 

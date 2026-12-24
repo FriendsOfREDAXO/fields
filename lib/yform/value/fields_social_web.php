@@ -47,11 +47,11 @@ class rex_yform_value_fields_social_web extends rex_yform_value_abstract
 
         // JSON validieren und bereinigen
         $entries = [];
-        if (!empty($value)) {
+        if (is_string($value) && self::isFilled($value)) {
             $decoded = json_decode($value, true);
             if (is_array($decoded)) {
-                $entries = array_values(array_filter($decoded, static function (array $entry): bool {
-                    return !empty($entry['platform']) && !empty($entry['url']);
+                $entries = array_values(array_filter($decoded, static function (mixed $entry): bool {
+                    return is_array($entry) && self::isFilled($entry['platform'] ?? null) && self::isFilled($entry['url'] ?? null);
                 }));
             }
         }
@@ -69,7 +69,7 @@ class rex_yform_value_fields_social_web extends rex_yform_value_abstract
         }
 
         $this->params['value_pool']['email'][$this->getName()] = $this->getValue();
-        if ($this->saveInDb()) {
+        if ($this->saveInDB()) {
             $this->params['value_pool']['sql'][$this->getName()] = $this->getValue();
         }
     }
@@ -108,53 +108,88 @@ class rex_yform_value_fields_social_web extends rex_yform_value_abstract
         ];
     }
 
+    /**
+     * @api Von YForm über setColumnFormat bzw. die Datensatz-Historie aufgerufen.
+     *
+     * @param array<string, mixed> $params
+     * @return string
+     */
     public static function getListValue(array $params)
     {
-        $value = $params['value'];
-        if (!$value) return '-';
-        
+        $value = $params['value'] ?? null;
+        if (!is_string($value) || !self::isFilled($value)) {
+            return '-';
+        }
+
         $entries = json_decode($value, true);
-        if (!$entries || !is_array($entries)) return '-';
-        
+        if (!is_array($entries) || [] === $entries) {
+            return '-';
+        }
+
         $count = count($entries);
-        if ($count === 0) return '-';
-        
         $maxShow = 5;
         $idx = 0;
         $out = '';
-        
-        // Use reflection or hardcoded map if we can't access private const easily in older PHP versions, 
-        // but self::PLATFORMS works fine in 7.1+ inside the class.
-        // To be safe and simple, we check availability.
-        
+
         foreach ($entries as $item) {
-            if ($idx >= $maxShow) break;
-            
+            if ($idx >= $maxShow) {
+                break;
+            }
+            if (!is_array($item)) {
+                continue;
+            }
+
             $platformKey = $item['platform'] ?? 'custom';
+            $platformKey = is_scalar($platformKey) ? (string) $platformKey : 'custom';
             $url = $item['url'] ?? '';
-            
-            if (!$url) continue;
-            
+            $url = is_scalar($url) ? (string) $url : '';
+
+            if ('' === $url || '0' === $url) {
+                continue;
+            }
+
             // Icon Lookup
             $icon = 'fa-globe';
             $label = $platformKey;
-            
+
             if (isset(self::PLATFORMS[$platformKey])) {
                 $icon = self::PLATFORMS[$platformKey]['fa'];
                 $label = self::PLATFORMS[$platformKey]['label'];
             }
-            
-            $out .= '<a href="'.rex_escape($url).'" title="'.rex_escape($label).': '.rex_escape($url).'" target="_blank" rel="noreferrer noopener" onclick="event.stopPropagation();" style="text-decoration:none; margin-right:5px; font-size:14px; color:#555;">';
+
+            // Skript-URLs (javascript:, data:, vbscript:) nicht als Link ausgeben
+            $href = self::isSafeUrl($url) ? $url : '#';
+
+            $out .= '<a href="'.rex_escape($href).'" title="'.rex_escape($label).': '.rex_escape($url).'" target="_blank" rel="noreferrer noopener" onclick="event.stopPropagation();" style="text-decoration:none; margin-right:5px; font-size:14px; color:#555;">';
             $out .= '<i class="rex-icon '.rex_escape($icon).'"></i>';
             $out .= '</a>';
-            
-            $idx++;
+
+            ++$idx;
         }
-        
+
         if ($count > $maxShow) {
             $out .= '<span class="text-muted" style="font-size:11px; vertical-align:text-bottom;">(+' . ($count - $maxShow) . ')</span>';
         }
-        
+
         return $out;
+    }
+
+    /**
+     * Entspricht !empty($value).
+     */
+    private static function isFilled(mixed $value): bool
+    {
+        return null !== $value && false !== $value && '' !== $value && '0' !== $value
+            && 0 !== $value && 0.0 !== $value && [] !== $value;
+    }
+
+    /**
+     * Verhindert ausführbare URL-Schemata im href (Browser ignorieren Steuerzeichen/Leerraum im Schema).
+     */
+    private static function isSafeUrl(string $url): bool
+    {
+        $normalized = strtolower((string) preg_replace('/[\x00-\x20]+/', '', $url));
+
+        return 1 !== preg_match('/^(javascript|data|vbscript):/', $normalized);
     }
 }

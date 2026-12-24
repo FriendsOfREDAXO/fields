@@ -10,9 +10,11 @@
  */
 class rex_yform_value_fields_inline_number extends rex_yform_value_abstract
 {
-    public function enterObject()
+    public function enterObject(): void
     {
-        if ('' == $this->getValue() && !$this->params['send']) {
+        $value = $this->getValue();
+        // entspricht '' == $value (PHP 8): null, '' und false
+        if ((null === $value || '' === $value || false === $value) && !$this->params['send']) {
             $this->setValue($this->getElement('default'));
         }
 
@@ -23,7 +25,7 @@ class rex_yform_value_fields_inline_number extends rex_yform_value_abstract
         }
 
         $this->params['value_pool']['email'][$this->getName()] = $this->getValue();
-        if ($this->saveInDb()) {
+        if ($this->saveInDB()) {
             $this->params['value_pool']['sql'][$this->getName()] = $this->getValue();
         }
 
@@ -38,7 +40,7 @@ class rex_yform_value_fields_inline_number extends rex_yform_value_abstract
             );
         } else {
             $type = 'text';
-            if ('input:number' == $this->getElement('widget')) {
+            if ('input:number' === $this->getElement('widget')) {
                 $type = 'number';
             }
             $this->params['form_output'][$this->getId()] = $this->parse(
@@ -53,6 +55,9 @@ class rex_yform_value_fields_inline_number extends rex_yform_value_abstract
         return 'fields_inline_number|name|label|precision|scale|defaultwert|[no_db]|[unit]|[notice]|[attributes]';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getDefinitions(): array
     {
         return [
@@ -90,48 +95,46 @@ class rex_yform_value_fields_inline_number extends rex_yform_value_abstract
         ];
     }
 
+    /**
+     * @api Von YForm über setColumnFormat bzw. die Datensatz-Historie aufgerufen.
+     *
+     * @param array<string, mixed> $params
+     * @return string
+     */
     public static function getListValue($params)
     {
-        $value = $params['subject'];
         // Ohne Liste (z. B. Datensatz-Historie von YForm: getListValue() nur mit Wert) nur lesbar anzeigen –
         // die YForm-Liste ist rex_yform_list (keine Unterklasse von rex_list), daher nur auf ein Objekt mit getValue() prüfen
         if (!isset($params['list']) || !is_object($params['list']) || !method_exists($params['list'], 'getValue')) {
-            return rex_escape((string) ($params['subject'] ?? $params['value'] ?? ''));
+            return rex_escape(self::toString($params['subject'] ?? $params['value'] ?? ''));
         }
+        $value = self::toString($params['subject'] ?? null);
         $list = $params['list'];
-        $field = $params['params']['field']; 
+        $field = self::getFieldDefinition($params);
 
-        $id = $list->getValue('id');
-        
-        $table = '';
-        $listParams = $list->getParams();
-        if (isset($listParams['table_name'])) {
-            $table = $listParams['table_name'];
-        } 
-        if (empty($table)) {
-           $table = rex_request('table_name', 'string');
-        }
+        $id = self::toString($list->getValue('id'));
 
-        $fieldName = $field['name'];
+        $table = self::resolveTableName($list);
+
+        $fieldName = self::toString($field['name'] ?? null);
         // Unit from Definition (original 'unit' param)
-        $unit = isset($field['unit']) ? $field['unit'] : '';
+        $unit = self::toString($field['unit'] ?? '');
 
         // Formatting based on scale/precision if available
         $formattedValue = rex_escape($value);
-        if ($value !== '' && $value !== null && isset($field['scale']) && is_numeric($field['scale'])) {
-            $formattedValue = number_format((float)$value, (int)$field['scale'], ',', '.');
+        $scale = $field['scale'] ?? null;
+        if ('' !== $value && is_numeric($scale)) {
+            $formattedValue = number_format((float) $value, (int) $scale, ',', '.');
         }
 
         // CSRF Token
         $token = rex_csrf_token::factory('fields_inline_edit')->getValue();
-        
+
         $displayValue = $formattedValue;
-        if ((string)$value === '') {
+        if ('' === $value) {
              $displayValue = '&nbsp;<i class="rex-icon fa-pencil" style="opacity:0.3"></i>&nbsp;';
-        } else {
-             if ($unit) {
-                 $displayValue = $displayValue . ' ' . '<span class="text-muted">'.rex_escape($unit).'</span>';
-             }
+        } elseif ('' !== $unit && '0' !== $unit) {
+             $displayValue = $displayValue . ' ' . '<span class="text-muted">'.rex_escape($unit).'</span>';
         }
 
         return sprintf(
@@ -154,5 +157,42 @@ class rex_yform_value_fields_inline_number extends rex_yform_value_abstract
             rex_i18n::msg('edit'),
             $displayValue
         );
+    }
+
+    private static function toString(mixed $value): string
+    {
+        return is_scalar($value) ? (string) $value : '';
+    }
+
+    /**
+     * Felddefinition (Array) aus den Listen-Parametern.
+     *
+     * @param array<string, mixed> $params
+     * @return array<mixed>
+     */
+    private static function getFieldDefinition(array $params): array
+    {
+        $fieldParams = $params['params'] ?? null;
+
+        return is_array($fieldParams) && is_array($fieldParams['field'] ?? null) ? $fieldParams['field'] : [];
+    }
+
+    /**
+     * Tabellenname aus den Listen-Parametern, ersatzweise aus dem Request.
+     */
+    private static function resolveTableName(object $list): string
+    {
+        $table = '';
+        // 1. Try from List params (YForm Manager usually sets this)
+        $listParams = method_exists($list, 'getParams') ? $list->getParams() : [];
+        if (is_array($listParams) && isset($listParams['table_name'])) {
+            $table = $listParams['table_name'];
+        }
+        // 2. Try from Request as fallback
+        if (!is_string($table) || '' === $table || '0' === $table) {
+            $table = rex_request('table_name', 'string');
+        }
+
+        return $table;
     }
 }

@@ -3,6 +3,7 @@
 namespace FriendsOfRedaxo\Fields;
 
 use rex_api_function;
+use rex_api_result;
 use rex_response;
 
 /**
@@ -18,7 +19,7 @@ class rex_api_fields_iban_validate extends rex_api_function
 {
     protected $published = true;
 
-    public function execute(): void
+    public function execute(): rex_api_result
     {
         rex_response::cleanOutputBuffers();
 
@@ -40,6 +41,17 @@ class rex_api_fields_iban_validate extends rex_api_function
                 'valid' => false,
                 'error' => 'Invalid IBAN format',
                 'iban' => $iban,
+            ]);
+            exit;
+        }
+
+        // Externe Prüfung nur, wenn der IBAN-Proxy in den Einstellungen aktiv ist
+        if (!self::proxyEnabled()) {
+            rex_response::sendJson([
+                'valid' => true,
+                'local_only' => true,
+                'iban' => $iban,
+                'message' => 'Local validation only (proxy disabled)',
             ]);
             exit;
         }
@@ -90,9 +102,10 @@ class rex_api_fields_iban_validate extends rex_api_function
         ];
 
         if (isset($data['bankData'])) {
-            $result['bank'] = $data['bankData']['name'] ?? '';
-            $result['bic'] = $data['bankData']['bic'] ?? '';
-            $result['city'] = $data['bankData']['city'] ?? '';
+            $bankData = is_array($data['bankData']) ? $data['bankData'] : [];
+            $result['bank'] = $bankData['name'] ?? '';
+            $result['bic'] = $bankData['bic'] ?? '';
+            $result['city'] = $bankData['city'] ?? '';
         }
 
         if (isset($data['checkResults'])) {
@@ -101,5 +114,13 @@ class rex_api_fields_iban_validate extends rex_api_function
 
         rex_response::sendJson($result);
         exit;
+    }
+
+    private static function proxyEnabled(): bool
+    {
+        // rex_config_form speichert Checkboxen als "|1|", der Standardwert aus package.yml ist true
+        $value = \rex_config::get('fields', 'iban_proxy_enabled', true);
+
+        return true === $value || 1 === $value || (is_string($value) && str_contains($value, '1'));
     }
 }

@@ -33,7 +33,7 @@ class rex_yform_value_fields_opening_hours extends rex_yform_value_abstract
         }
 
         $this->params['value_pool']['email'][$this->getName()] = $this->getValue();
-        if ($this->saveInDb()) {
+        if ($this->saveInDB()) {
             $this->params['value_pool']['sql'][$this->getName()] = $this->getValue();
         }
     }
@@ -41,25 +41,17 @@ class rex_yform_value_fields_opening_hours extends rex_yform_value_abstract
     /**
      * Daten normalisieren und Standardwerte setzen
      *
-     * @return array{regular: array, special: array, note: string}
+     * @return array<mixed>
      */
-    private function normalizeData(?string $json): array
+    private function normalizeData(mixed $json): array
     {
-        $default = [
-            'regular' => [],
-            'special' => [],
-            'note' => '',
-        ];
-
-        if (empty($json)) {
-            foreach (self::WEEKDAYS as $day) {
-                $default['regular'][$day] = ['status' => 'closed', 'times' => []];
-            }
-            return $default;
-        }
-
-        $decoded = json_decode($json, true);
+        $decoded = (is_string($json) && '' !== $json) ? json_decode($json, true) : null;
         if (!is_array($decoded)) {
+            $default = [
+                'regular' => [],
+                'special' => [],
+                'note' => '',
+            ];
             foreach (self::WEEKDAYS as $day) {
                 $default['regular'][$day] = ['status' => 'closed', 'times' => []];
             }
@@ -67,11 +59,16 @@ class rex_yform_value_fields_opening_hours extends rex_yform_value_abstract
         }
 
         // Reguläre Zeiten sicherstellen
+        $regular = $decoded['regular'] ?? [];
+        if (!is_array($regular)) {
+            $regular = [];
+        }
         foreach (self::WEEKDAYS as $day) {
-            if (!isset($decoded['regular'][$day])) {
-                $decoded['regular'][$day] = ['status' => 'closed', 'times' => []];
+            if (!isset($regular[$day])) {
+                $regular[$day] = ['status' => 'closed', 'times' => []];
             }
         }
+        $decoded['regular'] = $regular;
 
         $decoded['special'] = $decoded['special'] ?? [];
         $decoded['note'] = $decoded['note'] ?? '';
@@ -102,52 +99,85 @@ class rex_yform_value_fields_opening_hours extends rex_yform_value_abstract
             'famous' => false,
         ];
     }
-    
+
+    /**
+     * @api Von YForm über setColumnFormat bzw. die Datensatz-Historie aufgerufen.
+     *
+     * @param array<string, mixed> $params
+     * @return string
+     */
     public static function getListValue(array $params)
     {
-        $value = $params['value'];
-        if (!$value) return '-';
+        $value = $params['value'] ?? null;
+        if (!is_string($value) || '' === $value || '0' === $value) {
+            return '-';
+        }
 
         $data = json_decode($value, true);
-        if (!$data || !is_array($data)) return '-';
-        
+        if (!is_array($data) || [] === $data) {
+            return '-';
+        }
+
         $regular = $data['regular'] ?? [];
         $special = $data['special'] ?? [];
-        
-        // Count open days
-        $openDays = [];
-        $mapping = [
-            'monday' => 'Mo', 'tuesday' => 'Di', 'wednesday' => 'Mi', 
-            'thursday' => 'Do', 'friday' => 'Fr', 'saturday' => 'Sa', 'sunday' => 'So'
-        ];
-        
-        foreach($mapping as $en => $de) {
-            if (isset($regular[$en]) && ($regular[$en]['status'] ?? '') === 'open') {
-                $times = $regular[$en]['times'] ?? [];
-                if (!empty($times)) $openDays[] = $de;
-            }
-        }
-        
-        $out = '';
-        if ($openDays) {
-            $count = count($openDays);
-            if ($count <= 3) {
-                 $out .= '<span class="label label-success">' . implode(', ', $openDays) . '</span>';
-            } elseif ($count === 7) {
-                 $out .= '<span class="label label-success">Täglich</span>';
-            } elseif ($count === 5 && in_array('Mo', $openDays) && in_array('Fr', $openDays)) {
-                 $out .= '<span class="label label-success">Mo-Fr</span>';
-            } else {
-                 $out .= '<span class="label label-success">' . $count . ' Tage</span>';
-            }
-        } else {
-             $out .= '<span class="label label-default">Geschlossen</span>';
-        }
-        
-        if (!empty($special)) {
+
+        $out = self::formatOpenDays(self::getOpenDays(is_array($regular) ? $regular : []));
+
+        if (is_array($special) && [] !== $special) {
             $out .= ' <span class="label label-info" title="Sonderöffnungszeiten">+' . count($special) . ' Sonder</span>';
         }
-        
+
         return $out;
+    }
+
+    /**
+     * Kürzel der Wochentage, die geöffnet sind und Zeiten haben.
+     *
+     * @param array<mixed> $regular
+     * @return list<string>
+     */
+    private static function getOpenDays(array $regular): array
+    {
+        $mapping = [
+            'monday' => 'Mo', 'tuesday' => 'Di', 'wednesday' => 'Mi',
+            'thursday' => 'Do', 'friday' => 'Fr', 'saturday' => 'Sa', 'sunday' => 'So',
+        ];
+
+        $openDays = [];
+        foreach ($mapping as $en => $de) {
+            $day = $regular[$en] ?? null;
+            if (!is_array($day) || 'open' !== ($day['status'] ?? '')) {
+                continue;
+            }
+            $times = $day['times'] ?? [];
+            if (false !== $times && '' !== $times && '0' !== $times && 0 !== $times && 0.0 !== $times && [] !== $times) {
+                $openDays[] = $de;
+            }
+        }
+
+        return $openDays;
+    }
+
+    /**
+     * @param list<string> $openDays
+     */
+    private static function formatOpenDays(array $openDays): string
+    {
+        if ([] === $openDays) {
+            return '<span class="label label-default">Geschlossen</span>';
+        }
+
+        $count = count($openDays);
+        if ($count <= 3) {
+            return '<span class="label label-success">' . implode(', ', $openDays) . '</span>';
+        }
+        if (7 === $count) {
+            return '<span class="label label-success">Täglich</span>';
+        }
+        if (5 === $count && in_array('Mo', $openDays, true) && in_array('Fr', $openDays, true)) {
+            return '<span class="label label-success">Mo-Fr</span>';
+        }
+
+        return '<span class="label label-success">' . $count . ' Tage</span>';
     }
 }

@@ -6,11 +6,14 @@
  */
 
 $value ??= $this->getValue();
+$value = is_scalar($value) ? (string) $value : '';
+$hasIcon = '' !== $value && '0' !== $value;
 $enabledSets ??= ['fontawesome', 'uikit'];
 
 $notice = [];
-if ('' != $this->getElement('notice')) {
-    $notice[] = rex_i18n::translate($this->getElement('notice'), false);
+$noticeText = $this->getElement('notice');
+if (is_string($noticeText) && '' !== $noticeText) {
+    $notice[] = rex_i18n::translate($noticeText, false);
 }
 if (isset($this->params['warning_messages'][$this->getId()]) && !$this->params['hide_field_warning_messages']) {
     $notice[] = '<span class="text-warning">' . rex_i18n::translate($this->params['warning_messages'][$this->getId()]) . '</span>';
@@ -27,7 +30,7 @@ $fieldId = $this->getFieldId();
     <div class="fields-icon-picker" data-enabled-sets="<?= rex_escape(json_encode($enabledSets)) ?>">
         <div class="input-group">
             <span class="input-group-addon fields-icon-preview">
-                <?php if (!empty($value)): ?>
+                <?php if ($hasIcon): ?>
                     <i class="<?= rex_escape($value) ?>"></i>
                 <?php else: ?>
                     <i class="rex-icon fa-image text-muted"></i>
@@ -43,7 +46,7 @@ $fieldId = $this->getFieldId();
                 <button type="button" class="btn btn-default fields-icon-pick" title="<?= rex_i18n::msg('fields_icon_picker') ?>">
                     <i class="rex-icon fa-search"></i>
                 </button>
-                <?php if (!empty($value)): ?>
+                <?php if ($hasIcon): ?>
                 <button type="button" class="btn btn-default fields-icon-clear" title="<?= rex_i18n::msg('fields_icon_picker_clear') ?>">
                     <i class="rex-icon fa-times"></i>
                 </button>

@@ -1,15 +1,18 @@
 <?php
 /** @var rex_fragment $this */
 
-$fieldName = (string) $this->getVar('fieldName');
-$fieldValue = (string) $this->getVar('fieldValue');
-$fieldId = (string) $this->getVar('fieldId');
-$fieldLabel = (string) $this->getVar('fieldLabel', '');
-$fieldClass = (string) $this->getVar('fieldClass', 'form-control');
+$toString = static fn (mixed $value): string => is_scalar($value) || $value instanceof Stringable ? (string) $value : '';
+
+$fieldName = $toString($this->getVar('fieldName'));
+$fieldValue = $toString($this->getVar('fieldValue'));
+$fieldId = $toString($this->getVar('fieldId'));
+$fieldLabel = $toString($this->getVar('fieldLabel', ''));
+$fieldClass = $toString($this->getVar('fieldClass', 'form-control'));
 $additionalAttributes = (array) $this->getVar('additionalAttributes', []);
-$sourceTable = (string) $this->getVar('sourceTable', '');
-$sourceField = (string) $this->getVar('sourceField', '');
-$maxTags = (int) $this->getVar('maxTags', 0);
+$sourceTable = $toString($this->getVar('sourceTable', ''));
+$sourceField = $toString($this->getVar('sourceField', ''));
+$maxTags = $this->getVar('maxTags', 0);
+$maxTags = is_scalar($maxTags) ? (int) $maxTags : 0;
 $colors = (array) $this->getVar('colors', \FriendsOfRedaxo\Fields\FieldsTagging::DEFAULT_COLORS);
 $tags = \FriendsOfRedaxo\Fields\FieldsTagging::decode($fieldValue);
 
@@ -18,12 +21,12 @@ if ([] === $colors) {
 }
 
 $colorsJson = rex_escape((string) json_encode($colors, JSON_UNESCAPED_UNICODE));
-$firstColor = (string) ($colors[0] ?? \FriendsOfRedaxo\Fields\FieldsTagging::DEFAULT_COLORS[0]);
+$firstColor = $toString($colors[0] ?? \FriendsOfRedaxo\Fields\FieldsTagging::DEFAULT_COLORS[0]);
 $apiUrl = rex_url::backendController(['rex-api-call' => 'fields_tagging_suggest']);
 
 $additionalAttrsString = '';
 foreach ($additionalAttributes as $name => $value) {
-    $additionalAttrsString .= ' ' . rex_escape((string) $name) . '="' . rex_escape((string) $value) . '"';
+    $additionalAttrsString .= ' ' . rex_escape((string) $name) . '="' . rex_escape($toString($value)) . '"';
 }
 ?>
 
@@ -34,7 +37,7 @@ foreach ($additionalAttributes as $name => $value) {
         data-api-url="<?= rex_escape($apiUrl) ?>"
         data-source-table="<?= rex_escape($sourceTable) ?>"
         data-source-field="<?= rex_escape($sourceField) ?>"
-        data-max-tags="<?= (int) $maxTags ?>"
+        data-max-tags="<?= $maxTags ?>"
         data-colors="<?= $colorsJson ?>">
     <div class="fields-tagging-chips">
             <?php foreach ($tags as $tag): ?>
@@ -54,7 +57,7 @@ foreach ($additionalAttributes as $name => $value) {
         <div class="fields-tagging-palette">
             <span class="fields-tagging-palette-label">Farbe:</span>
             <?php foreach ($colors as $index => $hex): ?>
-                <button type="button" class="fields-tagging-color-btn<?= 0 === $index ? ' active' : '' ?>" data-color="<?= rex_escape((string) $hex) ?>" style="background:<?= rex_escape((string) $hex) ?>" title="<?= rex_escape((string) $hex) ?>" aria-label="Farbe <?= rex_escape((string) $hex) ?>"></button>
+                <button type="button" class="fields-tagging-color-btn<?= 0 === $index ? ' active' : '' ?>" data-color="<?= rex_escape($toString($hex)) ?>" style="background:<?= rex_escape($toString($hex)) ?>" title="<?= rex_escape($toString($hex)) ?>" aria-label="Farbe <?= rex_escape($toString($hex)) ?>"></button>
             <?php endforeach; ?>
             <span class="fields-tagging-palette-sep"></span>
             <input type="color" class="fields-tagging-custom-color" value="<?= rex_escape($firstColor) ?>" title="Eigene Farbe (nur dunkle Farben für weiße Schrift)">

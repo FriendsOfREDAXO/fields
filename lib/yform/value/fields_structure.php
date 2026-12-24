@@ -18,7 +18,6 @@ class rex_yform_value_fields_structure extends rex_yform_value_abstract
         $type = $this->getElement('type'); // start, end
         $layout = $this->getElement('layout'); // e.g. "1fr 1fr"
         $gap = $this->getElement('gap');
-        $label = $this->getElement('label');
 
         // Defaults
         if (!$type) $type = 'start';
@@ -43,14 +42,17 @@ class rex_yform_value_fields_structure extends rex_yform_value_abstract
         $this->params['form_output'][$this->getId()] = sprintf(
             '<div class="fields-structure-marker" data-id="%s" data-type="%s" data-style="%s" style="display:none;"></div>',
             $this->getId(),
-            $type,
+            rex_escape($type),
             $style
         );
     }
 
-    private function normalizeLayout($layout)
+    private function normalizeLayout(mixed $layout): string
     {
-        if (empty($layout)) return '1fr';
+        $layout = is_scalar($layout) ? (string) $layout : '';
+        if ('' === $layout || '0' === $layout) {
+            return '1fr';
+        }
         
         // Convert "1/2 1/2" to "1fr 1fr"?
         // Convert "1/3 2/3" to "1fr 2fr"?
@@ -68,9 +70,7 @@ class rex_yform_value_fields_structure extends rex_yform_value_abstract
             '1/4 3/4' => '1fr 3fr'
         ];
         
-        if (isset($map[$layout])) return $map[$layout];
-        
-        return $layout;
+        return $map[$layout] ?? $layout;
     }
 
     public function getDescription(): string
@@ -78,6 +78,9 @@ class rex_yform_value_fields_structure extends rex_yform_value_abstract
         return 'fields_structure|label|type(start/end)|layout(1fr 1fr)|gap(20px)';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getDefinitions(): array
     {
         return [

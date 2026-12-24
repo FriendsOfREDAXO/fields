@@ -15,9 +15,13 @@
  * echo $fragment->parse('fields/bootstrap3/social_web.php');
  */
 
+/** @var rex_fragment $this */
 $json = $this->getVar('json', '');
+$json = is_string($json) ? $json : '';
 $iconSet = $this->getVar('icon_set', 'fontawesome');
+$iconSet = is_scalar($iconSet) ? (string) $iconSet : 'fontawesome';
 $class = $this->getVar('class', '');
+$class = is_scalar($class) ? (string) $class : '';
 
 $entries = json_decode($json, true);
 if (!is_array($entries) || count($entries) === 0) {
@@ -29,12 +33,15 @@ $platforms = rex_yform_value_fields_social_web::getPlatforms();
 <ul class="list-inline fields-social-web <?= rex_escape($class) ?>">
     <?php foreach ($entries as $entry): ?>
         <?php
-        $platform = $entry['platform'] ?? 'custom';
-        $url = $entry['url'] ?? '';
+        $platform = is_array($entry) && is_scalar($entry['platform'] ?? null) ? (string) $entry['platform'] : 'custom';
+        $url = is_array($entry) && is_scalar($entry['url'] ?? null) ? (string) $entry['url'] : '';
+        if (!\FriendsOfRedaxo\Fields\FieldsUrl::isSafe($url)) {
+            continue;
+        }
         $platformData = $platforms[$platform] ?? $platforms['custom'];
         $iconClass = $iconSet === 'uikit'
-            ? 'uk-icon-' . ($platformData['uikit'] ?? 'world')
-            : 'fa ' . ($platformData['fa'] ?? 'fa-globe');
+            ? 'uk-icon-' . $platformData['uikit']
+            : 'fa ' . $platformData['fa'];
         ?>
         <li>
             <a href="<?= rex_escape($url) ?>" target="_blank" rel="noopener noreferrer" title="<?= rex_escape($platformData['label']) ?>">

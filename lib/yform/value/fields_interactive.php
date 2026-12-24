@@ -9,7 +9,7 @@
 class rex_yform_value_fields_interactive extends rex_yform_value_abstract
 {
 
-    public function enterObject()
+    public function enterObject(): void
     {
         if (!$this->needsOutput()) {
             return;
@@ -32,10 +32,10 @@ class rex_yform_value_fields_interactive extends rex_yform_value_abstract
         $this->params['form_output'][$this->getId()] = sprintf(
             '<div class="fields-interactive-marker" id="%s" data-type="%s" data-label="%s" data-group="%s" data-active="%s" data-class="%s" style="display:none;"></div>',
             $this->getId(),
-            $type,
+            rex_escape($type),
             rex_escape($label),
             rex_escape($group),
-            $active,
+            rex_escape($active),
             rex_escape($class)
         );
     }
@@ -45,6 +45,9 @@ class rex_yform_value_fields_interactive extends rex_yform_value_abstract
         return 'fields_interactive|label|type(tab/accordion/fieldset/end_group)|[group_id]|active(0/1)|css_class';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getDefinitions(): array
     {
         return [
