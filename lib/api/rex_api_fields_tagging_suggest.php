@@ -41,6 +41,13 @@ class rex_api_fields_tagging_suggest extends rex_api_function
             $table = rex::getTable($table);
         }
 
+        // Nur konfigurierte Tagging-Quellen zulassen (keine beliebigen Tabellen/Spalten)
+        if (!FieldsTagging::isAllowedSuggestSource($table, $field, rex::requireUser())) {
+            rex_response::setStatus(rex_response::HTTP_FORBIDDEN);
+            rex_response::sendJson(['success' => false, 'message' => 'Forbidden']);
+            exit;
+        }
+
         // Table / field existence check
         $columns = rex_sql::showColumns($table);
         if ($columns === []) {

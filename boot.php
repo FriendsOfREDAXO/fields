@@ -87,7 +87,7 @@ function fields_metainfo_tagging_custom_field(rex_extension_point $ep): void
     $options = [];
 
     $defaultSourceTable = '';
-    if (str_starts_with($fieldName, 'art_')) {
+    if (str_starts_with($fieldName, 'art_') || str_starts_with($fieldName, 'cat_')) {
         $defaultSourceTable = rex::getTable('article');
     } elseif (str_starts_with($fieldName, 'med_')) {
         $defaultSourceTable = rex::getTable('media');

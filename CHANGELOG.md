@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.2 - 2026-12-24
+
+### Changed
+
+- **Tagging-Vorschläge:** Vorschläge werden nur noch aus den Quellen geladen, die in einem Tagging-Feld (YForm oder Metainfo) eingestellt sind. Bei YForm-Feldern muss der Benutzer die Tabelle ansehen dürfen.
+- **Inline-Bearbeitung:** Speichert nur noch Felder der Inline-Typen (`fields_inline`, `fields_inline_number`, `fields_inline_select`, `fields_inline_switch`, `fields_tagging`).
+
+### Fixed
+
+- **Metainfo-Tagging:** Kategorie-Felder (`cat_…`) nutzen jetzt wie Artikel-Felder standardmäßig die Artikeltabelle als Vorschlagsquelle.
+
 ## 1.5.1 - 2026-12-10
 
 ### Fixed

@@ -71,6 +71,12 @@ class rex_api_fields_inline_update extends rex_api_function
         }
 
         $fieldType = (string) $fieldDef->getTypeName();
+        $inlineTypes = ['fields_inline', 'fields_inline_number', 'fields_inline_select', 'fields_inline_switch', 'fields_tagging'];
+        if (!in_array($fieldType, $inlineTypes, true)) {
+            rex_response::cleanOutputBuffers();
+            rex_response::sendJson(['success' => false, 'message' => \rex_i18n::msg('fields_perm_denied')]);
+            exit;
+        }
         $currentValue = (string) $dataSet->getValue($field);
 
         if ('fields_inline_select' === $fieldType) {
