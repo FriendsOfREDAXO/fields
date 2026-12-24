@@ -26,7 +26,7 @@ class rex_yform_value_fields_table extends rex_yform_value_abstract
         }
 
         $this->params['value_pool']['email'][$this->getName()] = $this->getValue();
-        if ($this->saveInDb()) {
+        if ($this->saveInDB()) {
             $this->params['value_pool']['sql'][$this->getName()] = $this->getValue();
         }
     }
@@ -36,6 +36,9 @@ class rex_yform_value_fields_table extends rex_yform_value_abstract
         return 'fields_table|name|label|notice';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getDefinitions(): array
     {
         return [
@@ -61,20 +64,26 @@ class rex_yform_value_fields_table extends rex_yform_value_abstract
         ];
     }
 
+    /**
+     * @api Von YForm über setColumnFormat bzw. die Datensatz-Historie aufgerufen.
+     *
+     * @param array<string, mixed> $params
+     * @return string
+     */
     public static function getListValue(array $params)
     {
-        $value = $params['value'];
-        if (!$value) {
+        $value = $params['value'] ?? null;
+        if (!is_string($value) || '' === $value || '0' === $value) {
             return '-';
         }
 
         $data = json_decode($value, true);
-        if (!$data || !isset($data['rows']) || !is_array($data['rows'])) {
+        if (!is_array($data) || !isset($data['rows']) || !is_array($data['rows'])) {
             return '-';
         }
 
         $rowCount = count($data['rows']);
-        $colCount = isset($data['cols']) ? count($data['cols']) : 0;
+        $colCount = isset($data['cols']) && is_array($data['cols']) ? count($data['cols']) : 0;
 
         if ($rowCount === 0) {
             return '-';

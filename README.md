@@ -336,18 +336,34 @@ echo $fragment->parse('fields/bootstrap3/rating.php');
 
 | Variable | Typ | Default | Beschreibung |
 |---|---|---|---|
-| `content` | string | `''` | Zu kodierender Inhalt (URL, vCard, Text) |
+| `content` | string | `''` | Zu kodierender Inhalt (URL, vCard, Text; UTF-8) |
 | `size` | int | `200` | Kantenlänge in Pixeln |
-| `label` | string | `''` | Optionaler Beschriftungstext unter dem Code |
+| `format` | string | `'svg'` | `'svg'` (inline, verlustfrei skalierbar) oder `'png'` (`<img>` mit data-URI) |
+| `ecc` | string | `'M'` | Fehlerkorrektur: `L` (7 %), `M` (15 %), `Q` (25 %), `H` (30 %) |
+| `label` | string | `''` | Optionaler Beschriftungstext unter dem Code, bei PNG auch `alt`-Text |
+| `download` | bool | `true` | Download-Links für SVG und PNG anzeigen |
 | `class` | string | `''` | Zusatzklasse |
 
 ```php
 $fragment = new rex_fragment();
 $fragment->setVar('content', 'https://example.com');
 $fragment->setVar('size', 256);
+$fragment->setVar('format', 'png');
 $fragment->setVar('label', 'Zur Website');
 echo $fragment->parse('fields/plain/qrcode.php');
 ```
+
+Direkt in PHP (z. B. für eigene Ausgaben oder Dateien):
+
+```php
+use FriendsOfRedaxo\Fields\QrCodeGenerator;
+
+echo QrCodeGenerator::generateSvg('https://example.com', 200);              // SVG-Markup
+echo '<img src="' . QrCodeGenerator::generatePngDataUri('https://example.com', 300) . '" alt="">';
+rex_file::put($path, QrCodeGenerator::generatePng('https://example.com', 600, 'H')); // PNG-Binärdaten
+```
+
+Die QR-Codes erzeugt die mitgelieferte Bibliothek [chillerlan/php-qrcode](https://github.com/chillerlan/php-qrcode) (MIT). Für PNG wird die PHP-Erweiterung GD benötigt.
 
 ### 1.8 Icon Picker (manuelle Ausgabe)
 

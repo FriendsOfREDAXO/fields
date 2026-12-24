@@ -26,7 +26,7 @@ class rex_yform_value_fields_rating extends rex_yform_value_abstract
         }
 
         $this->params['value_pool']['email'][$this->getName()] = $this->getValue();
-        if ($this->saveInDb()) {
+        if ($this->saveInDB()) {
             $this->params['value_pool']['sql'][$this->getName()] = $this->getValue();
         }
     }
@@ -36,6 +36,9 @@ class rex_yform_value_fields_rating extends rex_yform_value_abstract
         return 'fields_rating|name|label|default|[max_stars]';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getDefinitions(): array
     {
         return [
@@ -53,9 +56,17 @@ class rex_yform_value_fields_rating extends rex_yform_value_abstract
             'famous' => false,
         ];
     }
+
+    /**
+     * @api Von YForm über setColumnFormat bzw. die Datensatz-Historie aufgerufen.
+     *
+     * @param array<string, mixed> $params
+     * @return string
+     */
     public static function getListValue(array $params)
     {
-        $value = (int)$params['value'];
+        $raw = $params['value'] ?? null;
+        $value = is_scalar($raw) ? (int) $raw : 0;
         if ($value <= 0) return '-';
         
         // Stars Output

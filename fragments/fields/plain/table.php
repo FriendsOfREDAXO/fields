@@ -5,19 +5,53 @@ if (is_string($data)) {
     $data = json_decode($data, true);
 }
 
-if (!is_array($data) || empty($data['rows'])) {
+if (!is_array($data) || !isset($data['rows']) || !is_array($data['rows']) || [] === $data['rows']) {
     return;
 }
 
-$rows = $data['rows'];
-$cols = $data['cols'] ?? [];
+// Zeilen normalisieren: jede Zelle als String
+/** @var array<array-key, array<array-key, string>> $rows */
+$rows = [];
+foreach ($data['rows'] as $rowKey => $rawRow) {
+    $row = [];
+    if (is_array($rawRow)) {
+        foreach ($rawRow as $cellKey => $rawCell) {
+            $row[$cellKey] = is_scalar($rawCell) ? (string) $rawCell : '';
+        }
+    }
+    $rows[$rowKey] = $row;
+}
+
+// Spaltendefinitionen normalisieren
+/** @var array<array-key, string> $colTypes */
+$colTypes = [];
+/** @var array<array-key, string> $colHeaderTypes */
+$colHeaderTypes = [];
+$rawCols = $data['cols'] ?? [];
+if (is_array($rawCols)) {
+    foreach ($rawCols as $colKey => $colDef) {
+        if (!is_array($colDef)) {
+            continue;
+        }
+        $colTypeValue = $colDef['type'] ?? null;
+        if (is_scalar($colTypeValue)) {
+            $colTypes[$colKey] = (string) $colTypeValue;
+        }
+        $colHeaderTypeValue = $colDef['header_type'] ?? null;
+        if (is_scalar($colHeaderTypeValue)) {
+            $colHeaderTypes[$colKey] = (string) $colHeaderTypeValue;
+        }
+    }
+}
+
 $caption = $data['caption'] ?? '';
-$hasHeaderRow = $data['has_header_row'] ?? false;
-$hasHeaderCol = $data['has_header_col'] ?? false;
+$caption = is_scalar($caption) ? (string) $caption : '';
+$hasHeaderRow = (bool) ($data['has_header_row'] ?? false);
+$hasHeaderCol = (bool) ($data['has_header_col'] ?? false);
 ?>
 
 <table>
-    <?php if ($caption): ?>
+    <?php if ('' !== $caption && '0' !== $caption): ?>
         <caption><?= rex_escape($caption) ?></caption>
     <?php endif; ?>
 
@@ -25,12 +59,12 @@ $hasHeaderCol = $data['has_header_col'] ?? false;
     $headerRows = [];
     $bodyRows = $rows;
     
-    if ($hasHeaderRow && !empty($rows)) {
+    if ($hasHeaderRow) {
         $headerRows[] = array_shift($bodyRows);
     }
     ?>
 
-    <?php if (!empty($headerRows)): ?>
+    <?php if ([] !== $headerRows): ?>
     <thead>
         <?php foreach ($headerRows as $rowIndex => $row): ?>
         <tr>
@@ -48,17 +82,16 @@ $hasHeaderCol = $data['has_header_col'] ?? false;
             <?php foreach ($row as $colIndex => $cell): ?>
                 <?php
                 $isHeaderCol = ($colIndex === 0 && $hasHeaderCol);
-                $colDef = $cols[$colIndex] ?? ['type' => 'text'];
-                $type = $isHeaderCol ? 'text' : ($colDef['type'] ?? 'text');
+                $type = $isHeaderCol ? 'text' : ($colTypes[$colIndex] ?? 'text');
                 
                 $tag = $isHeaderCol ? 'th' : 'td';
                 $scope = $isHeaderCol ? ' scope="row"' : '';
                 ?>
-                <<?=$tag?><?=$scope?> data-type="<?= $type ?>">
+                <<?=$tag?><?=$scope?> data-type="<?= rex_escape($type) ?>">
                     <?php
                     if ($type === 'media') {
                         $media = rex_media::get($cell);
-                        if ($media) {
+                        if (null !== $media) {
                             if ($media->isImage()) {
                                 echo '<img src="' . $media->getUrl() . '" alt="' . rex_escape($media->getTitle()) . '">';
                             } else {
@@ -71,7 +104,7 @@ $hasHeaderCol = $data['has_header_col'] ?? false;
                         $linkId = (int) $cell;
                         if ($linkId > 0) {
                             $art = rex_article::get($linkId);
-                            if ($art) {
+                            if (null !== $art) {
                                 echo '<a href="' . $art->getUrl() . '">' . rex_escape($art->getName()) . '</a>';
                             } else {
                                 echo 'Art. #' . $linkId;

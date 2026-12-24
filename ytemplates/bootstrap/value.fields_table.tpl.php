@@ -6,10 +6,14 @@
  */
 
 // Constraints / Policies (vor dem Default-Block lesen, damit der leere Zustand sie respektiert)
-$minCols = (int)($this->getElement('min_cols') ?: 1);
-$maxCols = (int)($this->getElement('max_cols') ?: 999);
-$minRows = (int)($this->getElement('min_rows') ?: 1);
-$maxRows = (int)($this->getElement('max_rows') ?: 999);
+// Leere/falsy Werte fallen wie bei `?:` auf den Default zurück
+$intOrDefault = static fn (mixed $element, int $default): int => is_scalar($element) && (bool) $element ? (int) $element : $default;
+$stringOrDefault = static fn (mixed $element, string $default): string => is_scalar($element) && (bool) $element ? (string) $element : $default;
+
+$minCols = $intOrDefault($this->getElement('min_cols'), 1);
+$maxCols = $intOrDefault($this->getElement('max_cols'), 999);
+$minRows = $intOrDefault($this->getElement('min_rows'), 1);
+$maxRows = $intOrDefault($this->getElement('max_rows'), 999);
 
 $value = $this->getValue();
 if (!is_string($value) || $value === '') {
@@ -24,18 +28,24 @@ if (!is_string($value) || $value === '') {
     ];
 } else {
     $data = json_decode($value, true);
+    if (!is_array($data)) {
+        $data = [];
+    }
     // Migration: Falls cols noch nicht existiert
-    if (!isset($data['cols']) && isset($data['rows'][0])) {
-        $data['cols'] = array_fill(0, count($data['rows'][0]), ['type' => 'text']);
+    $firstRow = is_array($data['rows'] ?? null) ? ($data['rows'][0] ?? null) : null;
+    if (!isset($data['cols']) && is_array($firstRow)) {
+        $data['cols'] = array_fill(0, count($firstRow), ['type' => 'text']);
     }
 }
 
 $id = $this->getFieldId();
 $name = $this->getFieldName();
 $notice = $this->getElement('notice');
+$caption = $data['caption'] ?? '';
+$caption = is_scalar($caption) ? (string) $caption : '';
 
-$headerRowPolicy = $this->getElement('header_row_policy') ?: 'user'; // user, yes, no
-$headerColPolicy = $this->getElement('header_col_policy') ?: 'user'; // user, yes, no
+$headerRowPolicy = $stringOrDefault($this->getElement('header_row_policy'), 'user'); // user, yes, no
+$headerColPolicy = $stringOrDefault($this->getElement('header_col_policy'), 'user'); // user, yes, no
 $enableMedia = (bool)$this->getElement('enable_media');
 $enableLink = (bool)$this->getElement('enable_link');
 $enableTextarea = (bool)$this->getElement('enable_textarea');
@@ -70,7 +80,7 @@ $config = [
                 <div class="form-group" style="margin-bottom:0">
                     <label class="col-sm-2 control-label" for="<?= $id ?>_caption">Tabellen-Überschrift (Caption)</label>
                     <div class="col-sm-10">
-                        <input type="text" class="form-control fields-table-caption" id="<?= $id ?>_caption" value="<?= rex_escape($data['caption'] ?? '') ?>" placeholder="Beschriftung für Screenreader (wichtig für Barrierefreiheit)">
+                        <input type="text" class="form-control fields-table-caption" id="<?= $id ?>_caption" value="<?= rex_escape($caption) ?>" placeholder="Beschriftung für Screenreader (wichtig für Barrierefreiheit)">
                     </div>
                 </div>
             </div>
@@ -80,23 +90,23 @@ $config = [
                 <?php if ($headerRowPolicy === 'user'): ?>
                 <div class="checkbox">
                     <label>
-                        <input type="checkbox" class="fields-table-config" data-config="has_header_row" <?= ($data['has_header_row'] ?? false) ? 'checked' : '' ?>>
+                        <input type="checkbox" class="fields-table-config" data-config="has_header_row" <?= (bool) ($data['has_header_row'] ?? false) ? 'checked' : '' ?>>
                         Erste Zeile ist Kopfzeile
                     </label>
                 </div>
                 <?php else: ?>
-                    <input type="hidden" class="fields-table-config" data-config="has_header_row" value="<?= $data['has_header_row'] ? '1' : '0' ?>">
+                    <input type="hidden" class="fields-table-config" data-config="has_header_row" value="<?= (bool) ($data['has_header_row'] ?? false) ? '1' : '0' ?>">
                 <?php endif; ?>
 
                 <?php if ($headerColPolicy === 'user'): ?>
                 <div class="checkbox" style="margin-left: 15px;">
                     <label>
-                        <input type="checkbox" class="fields-table-config" data-config="has_header_col" <?= ($data['has_header_col'] ?? false) ? 'checked' : '' ?>>
+                        <input type="checkbox" class="fields-table-config" data-config="has_header_col" <?= (bool) ($data['has_header_col'] ?? false) ? 'checked' : '' ?>>
                         Erste Spalte ist Kopfspalte
                     </label>
                 </div>
                 <?php else: ?>
-                    <input type="hidden" class="fields-table-config" data-config="has_header_col" value="<?= $data['has_header_col'] ? '1' : '0' ?>">
+                    <input type="hidden" class="fields-table-config" data-config="has_header_col" value="<?= (bool) ($data['has_header_col'] ?? false) ? '1' : '0' ?>">
                 <?php endif; ?>
             </div>
 
@@ -126,7 +136,7 @@ $config = [
             'rows' => $data['rows'] ?? [],
             'cols' => $data['cols'] ?? [],
             'config' => $config
-        ]) ?>
+        ], JSON_HEX_TAG | JSON_HEX_AMP) ?>
     </script>
 </div>
 

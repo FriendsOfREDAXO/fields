@@ -26,7 +26,7 @@ class rex_yform_value_fields_iban extends rex_yform_value_abstract
         }
 
         $this->params['value_pool']['email'][$this->getName()] = $this->getValue();
-        if ($this->saveInDb()) {
+        if ($this->saveInDB()) {
             $this->params['value_pool']['sql'][$this->getName()] = $this->getValue();
         }
     }
@@ -44,7 +44,7 @@ class rex_yform_value_fields_iban extends rex_yform_value_abstract
         }
 
         // Muss mit 2 Buchstaben + 2 Ziffern beginnen
-        if (!preg_match('/^[A-Z]{2}\d{2}[A-Z0-9]+$/', $iban)) {
+        if (1 !== preg_match('/^[A-Z]{2}\d{2}[A-Z0-9]+$/', $iban)) {
             return false;
         }
 
@@ -68,7 +68,7 @@ class rex_yform_value_fields_iban extends rex_yform_value_abstract
         // Fallback: manuelle Modulo-Berechnung
         $remainder = 0;
         for ($i = 0, $len = strlen($numeric); $i < $len; ++$i) {
-            $remainder = (int) (($remainder . $numeric[$i]) % 97);
+            $remainder = ((int) ($remainder . $numeric[$i])) % 97;
         }
 
         return $remainder === 1;
@@ -99,11 +99,20 @@ class rex_yform_value_fields_iban extends rex_yform_value_abstract
         ];
     }
 
+    /**
+     * @api Von YForm über setColumnFormat bzw. die Datensatz-Historie aufgerufen.
+     *
+     * @param array<string, mixed> $params
+     * @return string
+     */
     public static function getListValue(array $params)
     {
-        $value = $params['value'];
-        if (!$value) return '-';
-        
+        $value = $params['value'] ?? null;
+        $value = is_scalar($value) ? (string) $value : '';
+        if ('' === $value || '0' === $value) {
+            return '-';
+        }
+
         // Formatted spacing for display (DE89 1234 5678 ...)
         $formatted = trim(chunk_split($value, 4, ' '));
         

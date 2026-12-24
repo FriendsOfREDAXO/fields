@@ -11,8 +11,9 @@ $avatarRatio ??= '1:1';
 $mediaCategory ??= 0;
 
 $notice = [];
-if ('' != $this->getElement('notice')) {
-    $notice[] = rex_i18n::translate($this->getElement('notice'), false);
+$noticeText = $this->getElement('notice');
+if (is_string($noticeText) && '' !== $noticeText) {
+    $notice[] = rex_i18n::translate($noticeText, false);
 }
 if (isset($this->params['warning_messages'][$this->getId()]) && !$this->params['hide_field_warning_messages']) {
     $notice[] = '<span class="text-warning">' . rex_i18n::translate($this->params['warning_messages'][$this->getId()]) . '</span>';
@@ -45,7 +46,7 @@ $widgetIdBase = 'FIELDS_CONTACT_' . $this->getId() . '_';
             <div class="fields-repeater-entry panel panel-default" data-index="<?= $i ?>">
                 <div class="panel-heading fields-repeater-heading">
                     <strong>#<?= $i + 1 ?>
-                        <?php if (!empty($contact['firstname']) || !empty($contact['lastname'])): ?>
+                        <?php if ((bool) ($contact['firstname'] ?? false) || (bool) ($contact['lastname'] ?? false)): ?>
                             – <?= rex_escape(($contact['firstname'] ?? '') . ' ' . ($contact['lastname'] ?? '')) ?>
                         <?php endif; ?>
                     </strong>
@@ -55,7 +56,7 @@ $widgetIdBase = 'FIELDS_CONTACT_' . $this->getId() . '_';
                 </div>
                 <div class="panel-body">
                     <div class="row">
-                        <?php if (!empty($enabledFields['avatar'])): ?>
+                        <?php if ((bool) ($enabledFields['avatar'] ?? false)): ?>
                         <div class="col-sm-6">
                             <div class="form-group fields-media-field" data-media-type="avatar">
                                 <label><?= rex_i18n::msg('fields_contacts_avatar') ?></label>
@@ -86,17 +87,17 @@ $widgetIdBase = 'FIELDS_CONTACT_' . $this->getId() . '_';
                                 </div>
                                 <input type="hidden" class="fields-contact-avatar-crop fields-crop-data"
                                        value="<?= rex_escape(json_encode($avatarCrop)) ?>" />
-                                <?php if (!empty($contact['avatar'])): ?>
+                                <?php if ((bool) ($contact['avatar'] ?? false)): ?>
                                 <div class="fields-media-preview" style="margin-top:5px;">
                                     <img src="<?= rex_escape(rex_url::media($contact['avatar'])) ?>"
-                                         alt="" style="max-height:80px;<?= !empty($avatarCrop) ? ' object-fit:cover; object-position:' . rex_escape(($avatarCrop['posX'] ?? 50) . '% ' . ($avatarCrop['posY'] ?? 50) . '%') . ';' : '' ?>" />
+                                         alt="" style="max-height:80px;<?= (bool) $avatarCrop ? ' object-fit:cover; object-position:' . rex_escape(($avatarCrop['posX'] ?? 50) . '% ' . ($avatarCrop['posY'] ?? 50) . '%') . ';' : '' ?>" />
                                 </div>
                                 <?php endif; ?>
                             </div>
                         </div>
                         <?php endif; ?>
 
-                        <?php if (!empty($enabledFields['company_logo'])): ?>
+                        <?php if ((bool) ($enabledFields['company_logo'] ?? false)): ?>
                         <div class="col-sm-6">
                             <div class="form-group fields-media-field" data-media-type="company_logo">
                                 <label><?= rex_i18n::msg('fields_contacts_company_logo') ?></label>
@@ -121,7 +122,7 @@ $widgetIdBase = 'FIELDS_CONTACT_' . $this->getId() . '_';
                                 </div>
                                 <input type="hidden" class="fields-contact-company-logo-crop fields-crop-data"
                                        value="<?= rex_escape(json_encode($logoCrop)) ?>" />
-                                <?php if (!empty($contact['company_logo'])): ?>
+                                <?php if ((bool) ($contact['company_logo'] ?? false)): ?>
                                 <div class="fields-media-preview" style="margin-top:5px;">
                                     <img src="<?= rex_escape(rex_url::media($contact['company_logo'])) ?>"
                                          alt="" style="max-height:40px;" />
@@ -133,7 +134,7 @@ $widgetIdBase = 'FIELDS_CONTACT_' . $this->getId() . '_';
                     </div>
 
                     <div class="row">
-                        <?php if (!empty($enabledFields['company'])): ?>
+                        <?php if ((bool) ($enabledFields['company'] ?? false)): ?>
                         <div class="col-sm-6">
                             <div class="form-group">
                                 <label><?= rex_i18n::msg('fields_contacts_company') ?></label>
@@ -143,7 +144,7 @@ $widgetIdBase = 'FIELDS_CONTACT_' . $this->getId() . '_';
                         </div>
                         <?php endif; ?>
 
-                        <?php if (!empty($enabledFields['function'])): ?>
+                        <?php if ((bool) ($enabledFields['function'] ?? false)): ?>
                         <div class="col-sm-6">
                             <div class="form-group">
                                 <label><?= rex_i18n::msg('fields_contacts_function') ?></label>
@@ -172,7 +173,7 @@ $widgetIdBase = 'FIELDS_CONTACT_' . $this->getId() . '_';
                     </div>
 
                     <div class="row">
-                        <?php if (!empty($enabledFields['phone'])): ?>
+                        <?php if ((bool) ($enabledFields['phone'] ?? false)): ?>
                         <div class="col-sm-4">
                             <div class="form-group">
                                 <label><?= rex_i18n::msg('fields_contacts_phone') ?></label>
@@ -182,7 +183,7 @@ $widgetIdBase = 'FIELDS_CONTACT_' . $this->getId() . '_';
                         </div>
                         <?php endif; ?>
 
-                        <?php if (!empty($enabledFields['mobile'])): ?>
+                        <?php if ((bool) ($enabledFields['mobile'] ?? false)): ?>
                         <div class="col-sm-4">
                             <div class="form-group">
                                 <label><?= rex_i18n::msg('fields_contacts_mobile') ?></label>
@@ -192,7 +193,7 @@ $widgetIdBase = 'FIELDS_CONTACT_' . $this->getId() . '_';
                         </div>
                         <?php endif; ?>
 
-                        <?php if (!empty($enabledFields['email'])): ?>
+                        <?php if ((bool) ($enabledFields['email'] ?? false)): ?>
                         <div class="col-sm-4">
                             <div class="form-group">
                                 <label><?= rex_i18n::msg('fields_contacts_email') ?></label>
@@ -203,7 +204,7 @@ $widgetIdBase = 'FIELDS_CONTACT_' . $this->getId() . '_';
                         <?php endif; ?>
                     </div>
 
-                    <?php if (!empty($enabledFields['address'])): ?>
+                    <?php if ((bool) ($enabledFields['address'] ?? false)): ?>
                     <div class="row">
                         <div class="col-sm-12">
                             <div class="form-group">
@@ -238,7 +239,7 @@ $widgetIdBase = 'FIELDS_CONTACT_' . $this->getId() . '_';
                     </div>
                     <?php endif; ?>
 
-                    <?php if (!empty($enabledFields['homepage'])): ?>
+                    <?php if ((bool) ($enabledFields['homepage'] ?? false)): ?>
                     <div class="row">
                         <div class="col-sm-12">
                             <div class="form-group">
@@ -250,7 +251,7 @@ $widgetIdBase = 'FIELDS_CONTACT_' . $this->getId() . '_';
                     </div>
                     <?php endif; ?>
 
-                    <?php if (!empty($enabledFields['social'])): ?>
+                    <?php if ((bool) ($enabledFields['social'] ?? false)): ?>
                     <div class="form-group">
                         <label><?= rex_i18n::msg('fields_contacts_social') ?></label>
                         <div class="fields-contact-social-entries">

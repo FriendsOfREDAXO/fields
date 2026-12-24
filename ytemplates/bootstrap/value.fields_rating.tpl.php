@@ -23,7 +23,7 @@ $notice = $this->getElement('notice');
                 <?php
                 $inputId = $id . '-star-' . $i;
                 ?>
-                <input type="radio" id="<?= $inputId ?>" name="<?= $name ?>" value="<?= $i ?>" <?= ($value == $i) ? 'checked' : '' ?> />
+                <input type="radio" id="<?= $inputId ?>" name="<?= $name ?>" value="<?= $i ?>" <?= ($value === $i) ? 'checked' : '' ?> />
                 <label for="<?= $inputId ?>" title="<?= $i ?> Sterne"></label>
             <?php endfor; ?>
             <!-- Option for 0 / Reset needs to be handled? Usually rating is 1..5. If 0 is needed, we need a clear button. -->

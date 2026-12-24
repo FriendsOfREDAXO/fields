@@ -9,7 +9,7 @@
 if (rex_addon::get('metainfo')->isAvailable()) {
 	$sql = rex_sql::factory();
 	$sql->setQuery('SELECT id FROM ' . rex::getTable('metainfo_type') . ' WHERE label = ?', ['Fields Tagging']);
-	if (0 === (int) $sql->getRows()) {
+	if (0 === $sql->getRows()) {
 		$sql = rex_sql::factory();
 		$sql->setTable(rex::getTable('metainfo_type'));
 		$sql->setValue('label', 'Fields Tagging');

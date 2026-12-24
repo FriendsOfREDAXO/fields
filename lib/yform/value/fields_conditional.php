@@ -17,10 +17,10 @@ class rex_yform_value_fields_conditional extends rex_yform_value_abstract
 
         if ($this->needsOutput() && $this->isViewable()) {
             $sourceField = $this->getElement('source_field');
-            $operator = $this->getElement('operator') ?: '=';
-            $compareValue = $this->getElement('compare_value') ?: '';
-            $targetFields = $this->getElement('target_fields') ?: '';
-            $action = $this->getElement('action') ?: 'show';
+            $operator = $this->getElementOrDefault('operator', '=');
+            $compareValue = $this->getElementOrDefault('compare_value', '');
+            $targetFields = $this->getElementOrDefault('target_fields', '');
+            $action = $this->getElementOrDefault('action', 'show');
 
             // Target Fields als Array
             $targets = array_map('trim', explode(',', $targetFields));
@@ -36,6 +36,20 @@ class rex_yform_value_fields_conditional extends rex_yform_value_abstract
                 ],
             );
         }
+    }
+
+    /**
+     * Liefert den Element-Wert als String; leere Werte ('' und '0') ergeben den Standardwert.
+     */
+    private function getElementOrDefault(string $key, string $default): string
+    {
+        $value = $this->getElement($key);
+        if (!is_scalar($value)) {
+            return $default;
+        }
+        $value = (string) $value;
+
+        return ('' === $value || '0' === $value) ? $default : $value;
     }
 
     public function getDescription(): string

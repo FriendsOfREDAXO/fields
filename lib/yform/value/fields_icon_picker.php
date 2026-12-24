@@ -17,7 +17,7 @@ class rex_yform_value_fields_icon_picker extends rex_yform_value_abstract
         $this->setValue($value);
 
         $iconSets = rex_addon::get('fields')->getConfig('icon_sets', 'fontawesome,uikit');
-        $enabledSets = array_map('trim', explode(',', $iconSets));
+        $enabledSets = array_map('trim', explode(',', is_string($iconSets) ? $iconSets : 'fontawesome,uikit'));
 
         if ($this->needsOutput() && $this->isViewable()) {
             $this->params['form_output'][$this->getId()] = $this->parse(
@@ -29,7 +29,7 @@ class rex_yform_value_fields_icon_picker extends rex_yform_value_abstract
         }
 
         $this->params['value_pool']['email'][$this->getName()] = $this->getValue();
-        if ($this->saveInDb()) {
+        if ($this->saveInDB()) {
             $this->params['value_pool']['sql'][$this->getName()] = $this->getValue();
         }
     }

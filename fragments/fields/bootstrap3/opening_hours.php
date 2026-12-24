@@ -18,11 +18,11 @@
 
 use FriendsOfRedaxo\Fields\OpeningHoursHelper;
 
-/** @var OpeningHoursHelper $helper */
+/** @var rex_fragment $this */
 $helper = $this->getVar('helper');
-$showStatus = $this->getVar('show_status', true);
-$grouped = $this->getVar('grouped', true);
-$showSpecial = $this->getVar('show_special', true);
+$showStatus = (bool) $this->getVar('show_status', true);
+$grouped = (bool) $this->getVar('grouped', true);
+$showSpecial = (bool) $this->getVar('show_special', true);
 
 if (!$helper instanceof OpeningHoursHelper || !$helper->hasData()) {
     return;
@@ -33,7 +33,7 @@ if (!$helper instanceof OpeningHoursHelper || !$helper->hasData()) {
         <?php $status = $helper->getCurrentStatus(); ?>
         <div class="alert alert-<?= $status['is_open'] ? 'success' : 'danger' ?> alert-sm">
             <strong><?= rex_escape($status['label']) ?></strong>
-            <?php if ($status['next_change_label']): ?>
+            <?php if (null !== $status['next_change_label'] && '' !== $status['next_change_label']): ?>
                 <br /><small><?= rex_escape($status['next_change_label']) ?></small>
             <?php endif; ?>
         </div>

@@ -11,6 +11,7 @@ use rex_perm;
 use rex_user;
 use rex_yform;
 use rex_yform_list;
+use rex_yform_manager_field;
 use rex_yform_manager_table;
 
 /**
@@ -22,6 +23,8 @@ use rex_yform_manager_table;
  * - lehnt die Inline-Bearbeitung (fields_inline_update) das Speichern ab.
  *
  * Admins dürfen immer alles. Regeln: AddOn-Einstellung „field_permissions“ (Seite YForm → Fields → Einstellungen).
+ *
+ * @api
  */
 final class FieldPermissions
 {
@@ -46,11 +49,9 @@ final class FieldPermissions
         if (null === self::$rules) {
             self::$rules = [];
             foreach ((array) rex_addon::get('fields')->getConfig(self::CONFIG, []) as $rule) {
-                $table = trim((string) ($rule['table'] ?? ''));
-                $field = trim((string) ($rule['field'] ?? ''));
-                $perm = trim((string) ($rule['perm'] ?? ''));
-                if ('' !== $table && '' !== $field && '' !== $perm) {
-                    self::$rules[$table][$field] = ['perm' => $perm, 'list' => 'hide' === ($rule['list'] ?? '') ? 'hide' : 'readonly'];
+                $rule = self::normalizeRule($rule);
+                if (null !== $rule) {
+                    self::$rules[$rule['table']][$rule['field']] = ['perm' => $rule['perm'], 'list' => $rule['list']];
                 }
             }
         }
@@ -58,7 +59,23 @@ final class FieldPermissions
         return self::$rules;
     }
 
-    /** @param list<array{table: string, field: string, perm: string, list: string}> $rules */
+    /** @return array{table: string, field: string, perm: string, list: string}|null null bei unvollständiger Regel */
+    private static function normalizeRule(mixed $rule): ?array
+    {
+        if (!is_array($rule)) {
+            return null;
+        }
+        $table = trim(self::stringValue($rule['table'] ?? ''));
+        $field = trim(self::stringValue($rule['field'] ?? ''));
+        $perm = trim(self::stringValue($rule['perm'] ?? ''));
+        if ('' === $table || '' === $field || '' === $perm) {
+            return null;
+        }
+
+        return ['table' => $table, 'field' => $field, 'perm' => $perm, 'list' => 'hide' === ($rule['list'] ?? '') ? 'hide' : 'readonly'];
+    }
+
+    /** @param array<array{table: string, field: string, perm: string, list: string}> $rules */
     public static function save(array $rules): void
     {
         rex_addon::get('fields')->setConfig(self::CONFIG, array_values($rules));
@@ -82,7 +99,11 @@ final class FieldPermissions
         return self::ADMIN !== $rule['perm'] && $user->hasPerm($rule['perm']);
     }
 
-    /** Formular: Felder ohne Recht entfernen (der gespeicherte Wert bleibt unverändert) */
+    /**
+     * Formular: Felder ohne Recht entfernen (der gespeicherte Wert bleibt unverändert)
+     *
+     * @param rex_extension_point<mixed> $ep
+     */
     public static function filterForm(rex_extension_point $ep): void
     {
         $yform = $ep->getSubject();
@@ -93,6 +114,16 @@ final class FieldPermissions
         if (!isset(self::rules()[$table])) {
             return;
         }
+        $removed = self::removeForbiddenValues($yform, $table);
+        // Prüfungen dieser Felder entfallen ebenfalls (sonst schlüge z. B. „nicht leer“ ohne Eingabe fehl)
+        if ([] !== $removed) {
+            self::removeValidates($yform, $removed);
+        }
+    }
+
+    /** @return list<string> Namen der entfernten Felder */
+    private static function removeForbiddenValues(rex_yform $yform, string $table): array
+    {
         $removed = [];
         foreach ($yform->objparams['values'] as $i => $value) {
             if (is_object($value) && method_exists($value, 'getName') && !self::allowed($table, (string) $value->getName())) {
@@ -100,15 +131,25 @@ final class FieldPermissions
                 unset($yform->objparams['values'][$i]);
             }
         }
-        // Prüfungen dieser Felder entfallen ebenfalls (sonst schlüge z. B. „nicht leer“ ohne Eingabe fehl)
-        foreach ([] === $removed ? [] : (array) ($yform->objparams['validates'] ?? []) as $i => $validate) {
+
+        return $removed;
+    }
+
+    /** @param list<string> $removed */
+    private static function removeValidates(rex_yform $yform, array $removed): void
+    {
+        foreach ((array) ($yform->objparams['validates'] ?? []) as $i => $validate) {
             if (is_object($validate) && method_exists($validate, 'getElement') && in_array((string) $validate->getElement('name'), $removed, true)) {
                 unset($yform->objparams['validates'][$i]);
             }
         }
     }
 
-    /** Liste: Spalten ohne Recht nur lesbar oder ausblenden */
+    /**
+     * Liste: Spalten ohne Recht nur lesbar oder ausblenden
+     *
+     * @param rex_extension_point<mixed> $ep
+     */
     public static function filterList(rex_extension_point $ep): mixed
     {
         $list = $ep->getSubject();
@@ -126,17 +167,31 @@ final class FieldPermissions
                 continue;
             }
             $field = $table->getValueField($name);
-            $type = null !== $field ? (string) $field->getTypeName() : '';
-            $choices = [];
-            if ('fields_inline_select' === $type && class_exists('rex_yform_value_fields_inline_select')) {
-                $choices = \rex_yform_value_fields_inline_select::resolveChoices((string) $field->getElement('choices'), (string) $field->getElement('query'));
-            }
+            $field = $field instanceof rex_yform_manager_field ? $field : null;
+            $type = null !== $field ? self::stringValue($field->getTypeName()) : '';
+            $choices = self::selectChoices($field, $type);
             $list->setColumnFormat($name, 'custom', static function (array $params) use ($type, $choices): string {
-                return self::readonlyValue($type, (string) $params['value'], $choices);
+                return self::readonlyValue($type, self::stringValue($params['value'] ?? null), $choices);
             });
         }
 
         return $list;
+    }
+
+    /** @return array<string, string> Auswahlwerte eines fields_inline_select-Felds */
+    private static function selectChoices(?rex_yform_manager_field $field, string $type): array
+    {
+        if (null === $field || 'fields_inline_select' !== $type || !class_exists('rex_yform_value_fields_inline_select')) {
+            return [];
+        }
+
+        return \rex_yform_value_fields_inline_select::resolveChoices(self::stringValue($field->getElement('choices')), self::stringValue($field->getElement('query')));
+    }
+
+    /** Skalare Werte als String (wie ein String-Cast), alles andere als leerer String */
+    private static function stringValue(mixed $value): string
+    {
+        return is_scalar($value) ? (string) $value : '';
     }
 
     /** @param array<string, string> $choices */
@@ -149,9 +204,9 @@ final class FieldPermissions
         }
         if ('fields_tagging' === $type) {
             $tags = json_decode($value, true);
-            $names = is_array($tags) ? array_map(static fn ($t): string => is_array($t) ? (string) ($t['name'] ?? $t['text'] ?? '') : (string) $t, $tags) : [];
+            $names = is_array($tags) ? array_map(static fn (mixed $t): string => self::stringValue(is_array($t) ? ($t['name'] ?? $t['text'] ?? '') : $t), $tags) : [];
 
-            return rex_escape(implode(', ', array_filter($names)));
+            return rex_escape(implode(', ', array_filter($names, static fn (string $name): bool => '' !== $name && '0' !== $name)));
         }
 
         return rex_escape($choices[$value] ?? $value);

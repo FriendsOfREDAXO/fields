@@ -45,7 +45,7 @@ class rex_yform_value_fields_tagging extends rex_yform_value_abstract
         }
 
         $this->params['value_pool']['email'][$this->getName()] = $this->getValue();
-        if ($this->saveInDb()) {
+        if ($this->saveInDB()) {
             $this->params['value_pool']['sql'][$this->getName()] = $this->getValue();
         }
     }
@@ -78,53 +78,93 @@ class rex_yform_value_fields_tagging extends rex_yform_value_abstract
         ];
     }
 
+    /**
+     * @api Von YForm über setColumnFormat bzw. die Datensatz-Historie aufgerufen.
+     *
+     * @param array<string, mixed> $params
+     */
     public static function getListValue(array $params): string
     {
-        $raw = trim((string) ($params['value'] ?? ''));
-        $field = $params['params']['field'] ?? [];
-        $listEditable = !empty($field['list_editable']) && (string) $field['list_editable'] === '1';
+        $fieldParams = $params['params'] ?? null;
+        $field = is_array($fieldParams) && is_array($fieldParams['field'] ?? null) ? $fieldParams['field'] : [];
+        $listEditable = '1' === self::toString($field['list_editable'] ?? '');
+
+        $tags = self::decodeListTags(trim(self::toString($params['value'] ?? '')));
+
+        // Inline-Edit-Modus braucht die Liste (fehlt z. B. in der Datensatz-Historie von YForm)
+        $list = $params['list'] ?? null;
+        if (!$listEditable || !is_object($list) || !method_exists($list, 'getValue') || !method_exists($list, 'getParams')) {
+            return self::renderReadonlyTags($tags);
+        }
+
+        $listParams = $list->getParams();
+        $table = self::toString(is_array($listParams) && isset($listParams['table_name']) ? $listParams['table_name'] : rex_request('table_name', 'string'));
+
+        return self::renderInlineEditor($tags, $field, $table, (int) $list->getValue('id'));
+    }
+
+    private static function toString(mixed $value): string
+    {
+        return is_scalar($value) ? (string) $value : '';
+    }
+
+    /**
+     * @return list<array{text: string, color: string}>
+     */
+    private static function decodeListTags(string $raw): array
+    {
+        if ('' === $raw) {
+            return [];
+        }
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded)) {
+            return [];
+        }
 
         $tags = [];
-        if ('' !== $raw) {
-            $decoded = json_decode($raw, true);
-            if (is_array($decoded)) {
-                foreach ($decoded as $item) {
-                    if (is_array($item) && isset($item['text'])) {
-                        $tags[] = [
-                            'text'  => (string) $item['text'],
-                            'color' => isset($item['color']) ? (string) $item['color'] : '#7f8c8d',
-                        ];
-                    }
-                }
+        foreach ($decoded as $item) {
+            if (is_array($item) && isset($item['text'])) {
+                $tags[] = [
+                    'text'  => self::toString($item['text']),
+                    'color' => isset($item['color']) ? self::toString($item['color']) : '#7f8c8d',
+                ];
             }
         }
 
-        if (!$listEditable) {
-            if ([] === $tags) {
-                return '-';
-            }
+        return $tags;
+    }
 
-            $output = '';
-            foreach ($tags as $item) {
-                $output .= sprintf(
-                    '<span style="display:inline-block;background:%s;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;margin:1px 2px;">%s</span>',
-                    rex_escape($item['color']),
-                    rex_escape($item['text']),
-                );
-            }
-
-            return $output;
+    /**
+     * @param list<array{text: string, color: string}> $tags
+     */
+    private static function renderReadonlyTags(array $tags): string
+    {
+        if ([] === $tags) {
+            return '-';
         }
 
-        // Inline-Edit-Modus
-        $list = $params['list'];
-        $id = (int) $list->getValue('id');
-        $listParams = $list->getParams();
-        $table = (string) ($listParams['table_name'] ?? rex_request('table_name', 'string'));
-        $fieldName = (string) ($field['name'] ?? '');
+        $output = '';
+        foreach ($tags as $item) {
+            $output .= sprintf(
+                '<span style="display:inline-block;background:%s;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;margin:1px 2px;">%s</span>',
+                rex_escape($item['color']),
+                rex_escape($item['text']),
+            );
+        }
 
-        $sourceTable = trim((string) ($field['source_table'] ?? ''));
-        $sourceField = trim((string) ($field['source_field'] ?? ''));
+        return $output;
+    }
+
+    /**
+     * @param list<array{text: string, color: string}> $tags
+     * @param array<mixed> $field
+     */
+    private static function renderInlineEditor(array $tags, array $field, string $table, int $id): string
+    {
+        $fieldName = self::toString($field['name'] ?? '');
+
+        $sourceTable = trim(self::toString($field['source_table'] ?? ''));
+        $sourceField = trim(self::toString($field['source_field'] ?? ''));
         if ('' === $sourceField) {
             $sourceField = $fieldName;
         }
@@ -136,7 +176,7 @@ class rex_yform_value_fields_tagging extends rex_yform_value_abstract
             $sourceTable = substr($sourceTable, strlen($prefix));
         }
 
-        $maxTags = max(0, (int) ($field['max_tags'] ?? 0));
+        $maxTags = max(0, (int) self::toString($field['max_tags'] ?? 0));
         $token = rex_csrf_token::factory('fields_inline_edit')->getValue();
         $suggestUrl = rex_url::backendController(['rex-api-call' => 'fields_tagging_suggest']);
 
@@ -153,7 +193,7 @@ class rex_yform_value_fields_tagging extends rex_yform_value_abstract
             );
         }
 
-        $defaultColor = FieldsTagging::DEFAULT_COLORS[0] ?? '#7f8c8d';
+        $defaultColor = FieldsTagging::DEFAULT_COLORS[0];
 
         return sprintf(
             '<div class="fields-tagging-inline" data-table="%s" data-field="%s" data-id="%d" data-token="%s" data-api-suggest="%s" data-source-table="%s" data-source-field="%s" data-max-tags="%d" data-default-color="%s">'
@@ -174,9 +214,13 @@ class rex_yform_value_fields_tagging extends rex_yform_value_abstract
         );
     }
 
+    /**
+     * @api Von YForm für das Suchformular des Tabellenmanagers aufgerufen.
+     *
+     * @param array{field: rex_yform_manager_field, searchForm: rex_yform} $params
+     */
     public static function getSearchField($params): void
     {
-        /** @var rex_yform_manager_field $field */
         $field = $params['field'];
 
         $tags = self::getSearchTags($field);
@@ -188,12 +232,12 @@ class rex_yform_value_fields_tagging extends rex_yform_value_abstract
         $colorsByValue = [];
 
         foreach ($tags as $tag) {
-            $text = (string) ($tag['text'] ?? '');
+            $text = $tag['text'];
             if ('' === $text) {
                 continue;
             }
 
-            $color = (string) ($tag['color'] ?? '#7f8c8d');
+            $color = $tag['color'];
             $choices[$text] = $text;
             $colorsByValue[$text] = $color;
         }
@@ -219,11 +263,16 @@ class rex_yform_value_fields_tagging extends rex_yform_value_abstract
         ]);
     }
 
+    /**
+     * @api Von YForm für die Suche im Tabellenmanager aufgerufen.
+     *
+     * @param array{value: mixed, query: rex_yform_manager_query<rex_yform_manager_dataset>, field: rex_yform_manager_field} $params
+     * @return rex_yform_manager_query<rex_yform_manager_dataset>
+     */
     public static function getSearchFilter($params)
     {
         $value = $params['value'];
 
-        /** @var rex_yform_manager_query $query */
         $query = $params['query'];
         $field = $query->getTableAlias() . '.' . $params['field']->getName();
 

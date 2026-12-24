@@ -9,8 +9,9 @@ $data ??= ['regular' => [], 'special' => [], 'note' => ''];
 $weekdays ??= ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
 $notice = [];
-if ('' != $this->getElement('notice')) {
-    $notice[] = rex_i18n::translate($this->getElement('notice'), false);
+$noticeText = $this->getElement('notice');
+if (is_string($noticeText) && '' !== $noticeText) {
+    $notice[] = rex_i18n::translate($noticeText, false);
 }
 if (isset($this->params['warning_messages'][$this->getId()]) && !$this->params['hide_field_warning_messages']) {
     $notice[] = '<span class="text-warning">' . rex_i18n::translate($this->params['warning_messages'][$this->getId()]) . '</span>';

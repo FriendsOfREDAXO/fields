@@ -13,6 +13,7 @@ use rex_sql_exception;
  * Liest, enkodiert und rendert Tags im Format:
  * [{"text":"php","color":"#2980b9"}, ...]
  *
+ * @api
  * @package fields
  */
 class FieldsTagging
@@ -34,9 +35,36 @@ class FieldsTagging
      */
     public static function decode(string $raw): array
     {
-        $raw = trim($raw);
-        if ($raw === '') {
+        $data = self::decodeJson(trim($raw));
+        if (!is_array($data)) {
             return [];
+        }
+
+        $tags = [];
+        $seen = [];
+        foreach ($data as $item) {
+            $tag = self::normalizeTag($item);
+            if (null === $tag) {
+                continue;
+            }
+            $key = mb_strtolower($tag['text']);
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $tags[] = $tag;
+        }
+
+        return $tags;
+    }
+
+    /**
+     * JSON dekodieren; auch HTML-kodiertes und doppelt kodiertes JSON wird verstanden.
+     */
+    private static function decodeJson(string $raw): mixed
+    {
+        if ('' === $raw) {
+            return null;
         }
 
         $data = json_decode($raw, true);
@@ -47,36 +75,26 @@ class FieldsTagging
             }
         }
 
-        if (is_string($data)) {
-            $data = json_decode($data, true);
-        }
+        return is_string($data) ? json_decode($data, true) : $data;
+    }
 
-        if (!is_array($data)) {
-            return [];
+    /**
+     * @return array{text:string,color:string}|null
+     */
+    private static function normalizeTag(mixed $item): ?array
+    {
+        if (!is_array($item) || !isset($item['text']) || !is_scalar($item['text'])) {
+            return null;
         }
-
-        $tags = [];
-        $seen = [];
-        foreach ($data as $item) {
-            if (!is_array($item) || !isset($item['text'])) {
-                continue;
-            }
-            $text = trim((string) $item['text']);
-            if ($text === '') {
-                continue;
-            }
-            $key = mb_strtolower($text);
-            if (isset($seen[$key])) {
-                continue;
-            }
-            $seen[$key] = true;
-            $color = isset($item['color']) && preg_match('/^#[0-9a-fA-F]{3,6}$/', (string) $item['color'])
-                ? (string) $item['color']
-                : self::DEFAULT_COLORS[0];
-            $tags[] = ['text' => $text, 'color' => $color];
+        $text = trim((string) $item['text']);
+        if ('' === $text) {
+            return null;
         }
+        $color = isset($item['color']) && is_string($item['color']) && 1 === preg_match('/^#[0-9a-fA-F]{3,6}$/', $item['color'])
+            ? $item['color']
+            : self::DEFAULT_COLORS[0];
 
-        return $tags;
+        return ['text' => $text, 'color' => $color];
     }
 
     /**
@@ -99,7 +117,7 @@ class FieldsTagging
      */
     public static function getTexts(array $tags): array
     {
-        return array_values(array_map(static fn(array $t) => $t['text'], $tags));
+        return array_map(static fn(array $t) => $t['text'], $tags);
     }
 
     /**
@@ -231,7 +249,8 @@ class FieldsTagging
     {
         $tagText = mb_strtolower($tagText);
         return array_values(array_filter($rows, static function (array $row) use ($field, $tagText) {
-            foreach (self::decode((string) ($row[$field] ?? '')) as $tag) {
+            $raw = $row[$field] ?? '';
+            foreach (self::decode(is_scalar($raw) ? (string) $raw : '') as $tag) {
                 if (mb_strtolower($tag['text']) === $tagText) {
                     return true;
                 }
@@ -262,7 +281,7 @@ class FieldsTagging
         $apiUrl      = $options['api_url']       ?? '';
         $srcTable    = $options['source_table']  ?? '';
         $srcField    = $options['source_field']  ?? '';
-        $maxTags     = (int) ($options['max_tags'] ?? 0);
+        $maxTags     = $options['max_tags'] ?? 0;
 
         $colorsJson  = rex_escape((string) json_encode($colors, JSON_UNESCAPED_UNICODE));
         $firstColor  = $colors[0] ?? '#2980b9';
@@ -333,5 +352,19 @@ class FieldsTagging
             rex_escape($firstColor),
             rex_escape($firstColor),
         );
+    }
+
+    // ─── Vorschlagsquellen ──────────────────────────────────────────────────
+
+    /**
+     * Prüft, ob Tabelle/Spalte als Quelle für Tag-Vorschläge abgefragt werden darf.
+     *
+     * Erlaubt sind nur Quellen, die in einem fields_tagging-Feld (YForm) oder einem
+     * Metainfo-Feld vom Typ „Fields Tagging“ konfiguriert sind. Bei YForm-Feldern
+     * muss der Benutzer die Tabelle des Felds ansehen dürfen.
+     */
+    public static function isAllowedSuggestSource(string $table, string $field, \rex_user $user): bool
+    {
+        return FieldsTaggingSources::isAllowed($table, $field, $user);
     }
 }
